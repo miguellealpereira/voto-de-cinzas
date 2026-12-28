@@ -1,4 +1,8 @@
 # Voto de Cinzas
+ 
+[Baixar APK Android 0.2](https://github.com/miguellealpereira/voto-de-cinzas/raw/refs/heads/main/android/Voto-de-Cinzas.apk) · [Versão 0.1](https://github.com/miguellealpereira/voto-de-cinzas/raw/1d06832/android/Voto-de-Cinzas.apk)
+
+A cada atualização do jogo, publique o código e o APK assinado juntos no GitHub. Mantenha o caminho android/Voto-de-Cinzas.apk, atualize os links e confira o arquivo publicado. Guarde as chaves de assinatura fora do repositório.
 
 Duelo 3D no Santuário do Eclipse. Abra project.godot na Godot 4.7.2 e pressione F5. O jogo usa o renderizador de compatibilidade.
 
