@@ -39,6 +39,13 @@ var audio := AudioStreamPlayer.new()
 var memories := {}
 var markers := {}
 
+var foes := []
+var grave := Label3D.new()
+var lost := 0
+var level := 0
+var dawn := false
+var save_path := "user://vespera.cfg"
+
 func _ready():
 	add_child(camera)
 	add_child(vale)
@@ -103,6 +110,19 @@ func _ready():
 		add_child(marker)
 		marker.position = point+Vector3.UP*3.8
 		markers[point] = marker
+	for point in [Vector3(-19,0,15),Vector3(16,0,-19),Vector3(-8,0,-24),Vector3(9,0,-30)]:
+		var f := preload("res://foe.gd").new()
+		add_child(f)
+		f.position = point
+		f.setup(foes.size()%2==1)
+		foes.append(f)
+	add_child(grave)
+	grave.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	grave.modulate = Color("ffbd58")
+	grave.font_size = 62
+	grave.pixel_size = .009
+	grave.hide()
+	load_progress()
 	update_world(0)
 
 func sound(freq:float):
@@ -139,6 +159,7 @@ func reset():
 	light = 0
 	vale.reveal(false)
 	yaw = 0
+	for f in foes: f.revive()
 	hero.position = Vector3(0,0,26)
 	enemy.position = Vector3(0,0,-3)
 	hero.look_at(enemy.position)
@@ -168,6 +189,7 @@ func interact():
 		tell("Dívida • inimigo +15% veloz, almas em dobro" if curse else "O sino se cala")
 		sound(142)
 	elif near(0,30):
+		for f in foes: f.revive()
 		life = 100
 		bottles = 3
 		tell("A brasa restaurou sua vida e poções")
@@ -176,6 +198,22 @@ func interact():
 		relic = true
 		tell("Anel da vigília • +10 de dano pesado")
 		sound(770)
+	elif near(0,-30):
+		if memory_count()==3 and won and not dawn:
+			dawn = true
+			awaken()
+			tell("O sino se cala. Seu irmão enfim se lembra de você.")
+			sound(720)
+		elif souls>=80 and level<5:
+			level += 1
+			souls -= 80
+			tell("Lâmina +%d • Dano aumentado"%level)
+			sound(490)
+		else:
+			tell("Altar • Reúna as memórias e liberte o Guardião")
+	else:
+		return
+	save_progress()
 
 func abyss(p:Vector3) -> bool:
 	return p.x>=15 and p.x<=23 and p.z>=12 and p.z<=22
@@ -204,6 +242,10 @@ func update_world(dt:float):
 	var hint := "Catedral ao norte • Arraste a tela para girar"
 	if candle: hint = "Sino a oeste • Fenda a leste • Brasa ao sul"
 	if relic: hint = "Procure três memórias azuis entre as ruínas" if memories.values().any(func(orb): return orb.visible) else "As três memórias foram reunidas"
+	if candle and hero.position.z < -12: hint = "Fortaleza • %d/3 memórias • Forje sua espada no altar"%memory_count()
+	if won and memory_count()==3: hint = "Volte ao altar para romper o eclipse"
+	if dawn: hint = "O sol voltou a Véspera • Explore o vale livremente"
+	if lost>0: hint = "Recupere %d almas antes de cair de novo"%lost
 	if fighting: hint = "Apare no último instante • Use Pesado para liberar o Eco"
 	if not fighting:
 		for point in memories:
@@ -212,6 +254,7 @@ func update_world(dt:float):
 				orb.hide()
 				souls += 50*(2 if curse else 1)
 				tell("Memória • "+("Eu toquei o sino." if point.x>0 else "O Guardião era meu irmão." if point.z>0 else "Nossos nomes ainda estão no bronze."))
+				save_progress()
 				sound(525)
 	for point in markers:
 		var m = markers[point]
@@ -229,16 +272,26 @@ func update_world(dt:float):
 		if near(0,30): hud.context = "Descansar"
 		if near(28,17) and light>0 and not relic: hud.context = "Abrir"
 		if near(14,17): hint = "Acenda a vela • Uma poção por 20 segundos de visão"
+	if not fighting and near(0,-30):
+		hint = "Memórias %d/3 • Cada reforço acrescenta 4 de dano"%memory_count()
+		hud.context = "Amanhecer" if won and memory_count()==3 and not dawn else "Forjar • 80 almas" if level<5 and souls>=80 else "Ler altar"
+	if lost>0 and hero.position.distance_to(grave.position-Vector3.UP)<2:
+		souls += lost
+		lost = 0
+		grave.hide()
+		save_progress()
+		tell("Almas recuperadas")
+	guide()
 	hud.hint = notice if timer>0 else hint
 	hud.can_light = candle and not fighting and light<=0
 	hud.fighting = fighting
-	hud.info = "%d almas"%souls + (" • Dívida" if curse else "") + (" • Eco" if echo else "") + (" • Vela %ds"%ceili(light) if light>0 else "") + (" • Anel" if relic else "")
+	hud.info = "%d almas • +%d"%[souls,level] + (" • Dívida" if curse else "") + (" • Eco" if echo else "") + (" • Vela %ds"%ceili(light) if light>0 else "") + (" • Anel" if relic else "")
 func movement() -> Vector3:
 	return (camera.basis.x*hud.movement.x + camera.basis.z.slide(Vector3.UP).normalized()*hud.movement.y).limit_length()
 
 func command(kind:String):
 	if kind=="start":
-		if not won: reset()
+		if not won or life<=0: reset()
 		active = true
 		return
 	if not active or roll>0 or heal>0 or parry>0: return
@@ -299,7 +352,9 @@ func _physics_process(dt:float):
 	hero.effects(echo,parry>0,heavy and attack>0)
 	var warning := ""
 	if fighting: warning = combat(dt)
-	else: enemy.pose(0,-1,-1,false)
+	else:
+		enemy.pose(0,-1,-1,false)
+		patrol(dt)
 	flash.position = (enemy.position if wind>0 and heal<=0 else hero.position) + Vector3.UP*1.65
 	flash.light_color = Color("8fffc5") if heal>0 else Color("ff4422") if wind>0 or shake>.1 else Color("99edff")
 	flash.light_energy = 4 if heal>0 else maxf(shake*40,3*(1-wind/duration) if wind>0 else 1 if light>0 else 0)
@@ -315,7 +370,7 @@ func combat(dt:float) -> String:
 	if dist<1.45: hero.position = (enemy.position-forward*1.45).limit_length(9.45)
 	var impact := .37 if heavy else .25
 	if attack<=impact and attack+dt>impact and dist<3.05:
-		guard -= (42+(10 if relic else 0)+(38 if echo else 0)) if heavy else 20
+		guard -= damage()
 		if heavy: echo = false
 		shake = .08
 	cooldown -= dt*speed
@@ -357,6 +412,124 @@ func combat(dt:float) -> String:
 			wind = -1
 			yaw = camera.rotation.y
 			tell("O Guardião descansa • %d almas"%souls)
+			save_progress()
+		else: death()
 		hud.menu("Você caiu" if life<=0 else "Voto cumprido")
 	if wind>0: return "APARE!" if wind/speed<.24 else "Golpe do eclipse"
 	return "FÚRIA" if rage else ""
+
+func damage() -> int:
+	return level*4 + ((42+(10 if relic else 0)+(38 if echo else 0)) if heavy else 20)
+
+func patrol(dt:float):
+	var target = null
+	var nearest := 3.1
+	for f in foes:
+		if f.hp<=0: continue
+		var dist := hero.position.distance_to(f.position)
+		if dist<nearest:
+			nearest = dist
+			target = f
+		var hit:int = f.tick(dt,hero.position,1.15 if curse else 1.0)
+		if hit>0 and roll<=0:
+			if parry>0:
+				echo = true
+				sound(940)
+				tell("Eco de Ferro • Golpe pesado carregado")
+			else:
+				life -= hit
+				shake = .18
+				if life<=0:
+					death()
+					return
+	if target==null: return
+	if (attack>0 or parry>0) and nearest>.05:
+		hero.look_at(target.position)
+	var impact := .37 if heavy else .25
+	if attack<=impact and attack+dt>impact:
+		target.hp -= damage()
+		if heavy: echo = false
+		shake = .08
+		if target.hp<=0:
+			target.hide()
+			var reward := 70 if curse else 35
+			souls += reward
+			tell("+%d almas • Descanse na brasa para renovar o vale"%reward)
+			save_progress()
+			sound(380)
+
+func death():
+	active = false
+	lost = souls
+	souls = 0
+	grave.position = hero.position+Vector3.UP
+	if abyss(hero.position): grave.position.x = 14
+	grave.visible = lost>0
+	grave.text = "◆ %d almas"%lost
+	save_progress()
+	hud.menu("Você caiu")
+
+func memory_count() -> int:
+	var count := 0
+	for orb in memories.values():
+		if not orb.visible: count+=1
+	return count
+
+func guide():
+	hud.heading = camera.rotation.y
+	var dest := Vector3(0,0,11)
+	var name_label := "Vela"
+	if lost>0:
+		dest = grave.position
+		name_label = "Almas"
+	elif candle:
+		dest = Vector3(0,0,-30)
+		name_label = "Altar"
+		if souls<80 or level==5 or (won and memory_count()==3 and not dawn):
+			var best := INF
+			for point in memories:
+				var d := hero.position.distance_to(point)
+				if memories[point].visible and d<best:
+					dest = point
+					best = d
+					name_label = "Memória"
+			if memory_count()==3 and not won:
+				dest = Vector3.ZERO
+				name_label = "Guardião"
+			elif dawn:
+				dest = Vector3(0,0,30)
+				name_label = "Brasa"
+	hud.destination = "" if fighting and lost==0 else name_label
+	hud.objective = Vector2(dest.x-hero.position.x,dest.z-hero.position.z)
+
+func awaken():
+	var env := get_viewport().world_3d.environment
+	if env:
+		env.fog_light_color = Color("ffe5ba")
+		env.ambient_light_energy = 1.3
+		env.sky.sky_material.set_shader_parameter("dawn",1.0)
+
+func save_progress():
+	if save_path.is_empty(): return
+	var cfg := ConfigFile.new()
+	for key in ["souls","level","won","relic","curse","candle","lost","dawn"]:
+		cfg.set_value("vale",key,get(key))
+	cfg.set_value("vale","grave",grave.position)
+	for point in memories:
+		cfg.set_value("memories",str(int(point.x)),memories[point].visible)
+	if cfg.save(save_path+".tmp")!=OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path+".tmp"),ProjectSettings.globalize_path(save_path))!=OK:
+		tell("Falha ao salvar progresso")
+
+func load_progress():
+	var cfg := ConfigFile.new()
+	if save_path.is_empty() or cfg.load(save_path)!=OK: return
+	for key in ["souls","level","won","relic","curse","candle","lost","dawn"]:
+		set(key,cfg.get_value("vale",key,get(key)))
+	for point in memories:
+		memories[point].visible = cfg.get_value("memories",str(int(point.x)),true)
+	grave.position = cfg.get_value("vale","grave",Vector3.ZERO)
+	grave.text = "◆ %d almas"%lost
+	grave.visible = lost>0
+	enemy.visible = not won
+	hud.saved = true
+	if dawn: awaken()

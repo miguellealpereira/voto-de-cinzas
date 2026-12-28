@@ -3,6 +3,7 @@ func _initialize():
 	call_deferred("run")
 func run():
 	var g = load("res://main.tscn").instantiate()
+	g.save_path = ""
 	root.add_child(g)
 	g.hud._start()
 	g.hud.movement = Vector2.UP
@@ -43,6 +44,8 @@ func run():
 	g.hud._start()
 	assert(g.active and not g.fighting)
 	g.audio.stop()
+	for foe in g.foes: foe.audio.stop()
+	await create_timer(.15).timeout
 	g.queue_free()
 	await process_frame
 	await process_frame

@@ -178,16 +178,17 @@ func _ready():
 	trail(Z*21,Vector3(13,0,17))
 	trail(Vector3(23.5,0,17),Vector3(28,0,17))
 	landmarks()
+	northern_keep()
 	hidden_path()
 	reveal(false)
 	for i in 46:
 		var p := radial(rng.randf_range(17,39),rng.randf()*TAU)
-		if p.z>9 and p.z<33 and p.x>-16 and p.x<32:
+		if protected_area(p):
 			continue
 		grove(p)
 	for i in 86:
 		var p := radial(rng.randf_range(16,39),rng.randf()*TAU)
-		if p.z>9 and p.z<33 and p.x>-16 and p.x<32:
+		if protected_area(p):
 			continue
 		var r := rng.randf_range(0.52,1.43)
 		obstacles.append(Vector3(p.x,r,p.z))
@@ -210,3 +211,142 @@ func _process(_dt: float):
 		for tree in trunks:
 			var d := tree.global_position-cam.global_position
 			tree.visible = d.x*d.x+d.z*d.z>8.0
+		for turret in towers:
+			var d := turret.global_position-cam.global_position
+			turret.visible = d.x*d.x+d.z*d.z>32.0
+		var tick := Time.get_ticks_msec()*0.001
+		seal.position.y = 1.8+0.13*sin(2.4*tick)
+		seal.rotation.y = tick*0.8
+		ghost.light_energy = 2.6+0.5*sin(4*tick)
+
+var towers: Array[Node3D] = []
+var seal := Node3D.new()
+var ghost := OmniLight3D.new()
+const ROUTES = [
+	[Vector3(0,0,-11.6),Vector3(0,0,-30)],
+	[Vector3(-12,0,20),Vector3(-12,0,17)],
+	[Vector3(-12,0,17),Vector3(-28,0,8)],
+	[Vector3(-28,0,8),Vector3(-23,0,-18)],
+	[Vector3(-23,0,-18),Vector3(-15,0,-25)],
+	[Vector3(-15,0,-25),Vector3(-8,0,-24)],
+	[Vector3(-8,0,-24),Vector3(0,0,-30)],
+	[Vector3(0,0,-30),Vector3(9,0,-30)],
+	[Vector3(9,0,-30),Vector3(21,0,-24)],
+	[Vector3(21,0,-24),Vector3(16,0,-19)],
+	[Vector3(16,0,-19),Vector3(14,0,0)],
+	[Vector3(14,0,0),Vector3(13,0,17)]
+]
+
+func protected_area(p: Vector3) -> bool:
+	if p.z>9 and p.z<33 and p.x>-16 and p.x<32:
+		return true
+	if absf(p.x)<15 and p.z<-14:
+		return true
+	for road in ROUTES:
+		if p.distance_to(Geometry3D.get_closest_point_to_segment(p,road[0],road[1]))<3.6:
+			return true
+	return false
+
+func turret_at(p: Vector3,h: float,ruined: bool):
+	var tower := Node3D.new()
+	tower.position = p
+	add_child(tower)
+	towers.append(tower)
+	obstacles.append(Vector3(p.x,1.35,p.z))
+	course(Vector3.ZERO,1.52,1.17,1.2,STONE)
+	course(UP*1.2,1.18,1.02,h-1.2,ROCK)
+	for y in [1.2,4.9,h-0.8,h-0.28]:
+		course(UP*y,1.36,1.51,0.28,EDGE)
+	for k in 8:
+		var dir := radial(1,TAU*k/8)
+		var anchor := dir*1.12
+		course(anchor,0.29,0.18,h-0.2,STONE,5)
+		var crenel_h := rng.randf_range(0.13,1.52) if ruined else 1.01
+		course(anchor+UP*h,0.41,0.34,crenel_h,STONE,4)
+		if not ruined:
+			course(anchor+UP*(h+1.01),0.29,0,1.65,DARK,5)
+	if not ruined:
+		course(UP*h,1.19,0.05,6.6,DARK)
+		course(UP*(h+6.2),0.14,0,1.86,GOLD)
+		for j in 4:
+			course(UP*(h+j*1.3),1.28-j*0.23,1.23-j*0.23,0.19,STONE)
+	for j in 6:
+		var foot := radial(1.34,rng.randf()*TAU)
+		course(foot,0.41,0.23,rng.randf_range(0.19,0.82),ROCK,5)
+	bake(tower,surface)
+	for k in 8:
+		var dir := radial(1,TAU*(k+0.5)/8)
+		var tangent := dir.cross(UP)*0.12
+		var bottom := dir*1.115+UP*2.01
+		quad(bottom-tangent,bottom+tangent,bottom+tangent+UP*1.82,bottom-tangent+UP*1.82,ICE)
+		tri(bottom-tangent+UP*1.82,bottom+tangent+UP*1.82,bottom+UP*2.38,ICE)
+	bake(tower,fire)
+
+func high_arch(a: Vector3,b: Vector3,broken: bool):
+	var center := (a+b)*0.5
+	for end in [a,b]:
+		var ray: Vector3 = end-center
+		var dir := ray.normalized()
+		var depth := dir.cross(UP)*0.68
+		var prev: Vector3 = end+UP*5
+		for i in range(1,5 if broken else 11):
+			var u := i/10.0
+			var next := center+ray*(1-u*u)+UP*(5+u*5.7)
+			var top := dir*0.74+UP*1.05
+			quad(prev,next,next+top,prev+top,STONE if i%2 else ROCK)
+			quad(prev,next,next+depth,prev+depth,EDGE)
+			quad(prev+depth,next+depth,next+depth+top,prev+depth+top,STONE)
+			quad(prev+top,next+top,next+top+depth,prev+top+depth,ROCK)
+			prev = next
+
+func northern_keep():
+	for road in ROUTES:
+		trail(road[0],road[1])
+	var altar := Vector3(0,0,-30)
+	for z in [-36,-21]:
+		for i in 3:
+			var a := Vector3(-12+i*8,0,z)
+			high_arch(a,a+X*8,z==-21 and i==0)
+	for s in [-1,1]:
+		high_arch(Vector3(s*12,0,-36),Vector3(s*12,0,-21),s==1)
+		var p := Vector3(s*2.28,0,-32.1)
+		course(p,0.47,0.39,2.9,STONE)
+		course(p+UP*2.9,0.46,0,1.41,GOLD)
+		obstacles.append(Vector3(p.x,0.46,p.z))
+		for k in 5:
+			var light_pos := Vector3(s*2,0,-13.7-3*k)
+			course(light_pos,0.32,0.21,0.69,STONE)
+			course(light_pos+UP*0.69,0.21,0.44,0.24,GOLD)
+			obstacles.append(Vector3(light_pos.x,0.24,light_pos.z))
+	course(altar,1.57,1.49,0.18,EDGE,12)
+	course(altar+UP*0.18,0.78,0.51,0.63,ROCK)
+	course(altar+UP*0.81,0.57,1.05,0.24,GOLD)
+	bake(self,surface)
+	for s in [-1,1]:
+		turret_at(Vector3(12*s,0,-36),13,s==1)
+		turret_at(Vector3(4*s,0,-36),17.2,false)
+		turret_at(Vector3(12*s,0,-21),8.3,s==-1)
+		turret_at(Vector3(4*s,0,-21),11.1,false)
+	for s in [-1,1]:
+		for k in 5:
+			var p := Vector3(s*2,0.92,-13.7-3*k)
+			course(p,0.24,0.015,0.52,ICE)
+	for j in 32:
+		var a := j*TAU/32
+		var b := a+0.15
+		quad(altar+radial(2.35,a,0.083),altar+radial(2.35,b,0.083),altar+radial(2.44,b,0.083),altar+radial(2.44,a,0.083),ICE)
+	bake(self,fire)
+	add_child(seal)
+	seal.position = altar+UP*1.8
+	course(-UP*0.62,0.01,0.39,0.62,ICE,4)
+	course(Vector3.ZERO,0.39,0,0.66,Color("f5faff"),4)
+	for j in 18:
+		var p := radial(0.68,TAU*j/18,rng.randf_range(-0.46,0.46))
+		course(p,0.036,0,0.13,ICE,4)
+	bake(seal,fire)
+	add_child(ghost)
+	ghost.position = altar+UP*2.6
+	ghost.light_color = ICE
+	ghost.omni_range = 7.5
+	ghost.distance_fade_enabled = true
+	ghost.distance_fade_begin = 22

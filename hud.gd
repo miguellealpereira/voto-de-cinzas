@@ -8,6 +8,10 @@ var info := ""
 var hint := ""
 var fighting := false
 var can_light := false
+var heading := 0.0
+var objective := Vector2.ZERO
+var destination := ""
+var saved := false
 var _camera_id := -1
 var _last_x := 0.0
 
@@ -182,7 +186,12 @@ func _draw_menu() -> void:
 	draw_rect(box,Color("411b1b"))
 	draw_rect(box,GOLD,false,2)
 	draw_rect(box.grow(-6),GOLD.darkened(.35),false,1)
-	_text("EXPLORAR" if won else ("ENTRAR NO VALE" if _menu == "Voto de Cinzas" else "RENASCER"),box.get_center()+Vector2(0,8),23)
+	var caption := "RENASCER"
+	if won:
+		caption = "EXPLORAR"
+	elif _menu == "Voto de Cinzas":
+		caption = "CONTINUAR" if saved else "ENTRAR NO VALE"
+	_text(caption,box.get_center()+Vector2(0,8),23)
 	var mobile := OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	_text("Arraste o controle esquerdo para andar." if mobile else "WASD   Andar      J   Golpe      Espaço   Esquiva      E   Cura",Vector2(90,y+199),19,IVORY,false)
 	_text("Arraste a tela para girar a câmera." if mobile else "Q/R   Câmera      H   Pesado      P   Aparar      F   Interagir      C   Vela",Vector2(90,y+231),19,GOLD,false)
@@ -194,6 +203,29 @@ func _fit(t: String, at: Vector2, width: float, px: int, color: Color) -> void:
 		px -= 1
 	_text(t, at, px, color)
 
+func _bearing_offset(bearing: float) -> float:
+	# Camera yaw increases westward, compass bearings eastward.
+	return wrapf(bearing + heading, -PI, PI) * 188.0 / PI
+
+func _compass(mid: float) -> void:
+	var base := Vector2(mid, 61)
+	draw_line(base - Vector2(190,0), base + Vector2(190,0), INK, 6)
+	draw_line(base - Vector2(190,0), base + Vector2(190,0), GOLD, 1)
+	for i in 24:
+		var point := base + Vector2(_bearing_offset(i * TAU / 24.0), 0)
+		var cardinal := i % 6 == 0
+		draw_line(point, point - Vector2(0, 8 if cardinal else 4), GOLD, 2)
+		if cardinal:
+			_text(["N","L","S","O"][i / 6], point - Vector2(0,14), 19, IVORY)
+	_diamond(base, 6, IVORY)
+	if destination.is_empty():
+		return
+	var offset := _bearing_offset(atan2(objective.x, -objective.y)) if not objective.is_zero_approx() else 0.0
+	var marker := base + Vector2(offset, 13)
+	_diamond(marker, 10, INK)
+	_diamond(marker, 7, Color("ffbf53"))
+	_fit("%s  ·  %d m" % [destination, roundi(objective.length())], Vector2(mid,102), 402, 21, GOLD)
+
 func _draw() -> void:
 	if not _menu.is_empty():
 		_draw_menu()
@@ -204,8 +236,10 @@ func _draw() -> void:
 	if fighting:
 		_text("Guardião do Eclipse",Vector2(mid,49),23)
 		_bar(Vector2(mid-202,68),404,13,_boss,Color("ae2838"))
+	else:
+		_compass(mid)
 	_fit(info, Vector2(size.x - 222, 65), 368, 21, GOLD)
-	_fit(hint, Vector2(mid, 170), size.x - 200, 22, IVORY)
+	_fit(hint, Vector2(mid, 170 if not _warning.is_empty() else 143), size.x - 200, 22, IVORY)
 	if not context.is_empty():
 		var box := _context_rect()
 		draw_rect(box, INK)

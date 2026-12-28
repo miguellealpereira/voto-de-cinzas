@@ -103,6 +103,8 @@ func bay(index: int):
 			tri(Vector3(0,5.7,0.16),Vector3(0.32*s,4.6,0.16),Vector3(0,2.8,0.16),GOLD)
 	for i in 18:
 		var x := rng.randf_range(-2.6,2.6)
+		if index in [0,7] and absf(x)<1.75:
+			continue
 		if index==7 and absf(x)<1.6: x=2.1
 		course(Vector3(x,-0.15,rng.randf_range(-0.8,0.7)),rng.randf_range(0.3,0.72),0.14,rng.randf_range(0.3,0.95),ROCK,5)
 	var bowl := base+Vector3(0,0,1.12)
@@ -128,12 +130,16 @@ func atmosphere():
 	mat.shader = Shader.new()
 	mat.shader.code = """
 shader_type sky;
+uniform float dawn = 0.0;
 void sky(){
 	vec3 d = EYEDIR;
 	float r = distance(d, normalize(vec3(0.0,0.155,-1.0)));
 	vec3 skycol = mix(vec3(0.56,0.23,0.16),vec3(0.037,0.028,0.081),smoothstep(-0.16,0.51,d.y));
+	float veil = sin(10.0*d.x + 7.0*d.z + 2.8*sin(7.0*d.z) + 2.0*d.y);
+	skycol += vec3(0.045,0.21,0.24) * smoothstep(-0.05,0.8,-d.z) * exp(-abs(d.y-0.38-veil*0.08)*6.0);
 	skycol += vec3(1.0,0.27,0.09)*(exp(-r*7.0)+1.6*exp(-abs(r-0.108)*110.0));
 	COLOR = mix(vec3(0.046,0.021,0.045),skycol,smoothstep(0.1,0.108,r));
+	COLOR = mix(COLOR,mix(vec3(1.0,0.69,0.35),vec3(0.13,0.38,0.61),smoothstep(0.0,0.63,d.y))+vec3(1.0,0.89,0.52)*exp(-r*13.0),dawn);
 }
 """
 	env.sky.sky_material = mat
@@ -141,8 +147,10 @@ void sky(){
 	env.ambient_light_color = Color("b3b6df")
 	env.ambient_light_energy = 0.68
 	env.fog_enabled = true
-	env.fog_light_color = Color("925560")
-	env.fog_density = 0.017
+	env.fog_light_color = Color("806179")
+	env.fog_height = 0.27
+	env.fog_height_density = 0.075
+	env.fog_density = 0.019
 	env.fog_sky_affect = 0.08
 	world.environment = env
 	add_child(world)
