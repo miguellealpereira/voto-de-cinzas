@@ -1,9 +1,9 @@
 extends Node3D
-const ROCK := Color("393647")
-const STONE := Color("57505e")
-const EDGE := Color("8a7980")
+const ROCK := Color("2b3544")
+const STONE := Color("495a65")
+const EDGE := Color("889196")
 const GOLD := Color("c08a57")
-const DARK := Color("201d2a")
+const DARK := Color("171d25")
 const CLOTH := Color("881c30")
 const UP := Vector3.UP
 var rng := RandomNumberGenerator.new()
@@ -83,13 +83,32 @@ func grove(p: Vector3):
 			branch(end,end+radial(0.78,a+signum,1.2),0.09,0.005,WOOD)
 	bake(root,surface)
 
+var weather := FastNoiseLite.new()
+var detail := RandomNumberGenerator.new()
+
+func loam(p: Vector3):
+	var moss := clampf(0.42+weather.get_noise_2d(p.x,p.z)*1.2,0,1)
+	var tint := Color("1b2230").lerp(Color("394937"),moss)
+	st.set_color(tint.lightened(detail.randf()*0.038))
+	st.set_normal(UP)
+	st.add_vertex(p)
+
 func ground():
-	for x in range(-41,41,2):
-		for z in range(-40,40,2):
+	detail.seed = 204
+	weather.seed = 371
+	weather.frequency = 0.23
+	weather.fractal_octaves = 3
+	for x in range(-41,41):
+		for z in range(-40,40):
 			if x>=15 and x<23 and z>=12 and z<22:
 				continue
-			var c := Color("312936").lerp(Color("473842"),rng.randf()*0.52)
-			slab(Vector3(x,-0.02,z),2,2,c)
+			var a := Vector3(x,-0.02,z)
+			loam(a)
+			loam(a+X)
+			loam(a+Z)
+			loam(a+Z)
+			loam(a+X)
+			loam(a+Z+X)
 	var r := Vector3(15,-0.02,12)
 	for offset in [Vector3.ZERO,8*X+10*Z]:
 		var a: Vector3 = r+offset
@@ -100,24 +119,125 @@ func ground():
 			for i in 9:
 				course(a.lerp(b,i/9.0)-UP*7,0.64,0.26,rng.randf_range(4.5,7.15),ROCK,5)
 	slab(r-UP*12,8,10,Color.BLACK)
-	for i in 45:
-		var p := radial(rng.randf_range(59,78),TAU*i/45,-12)
-		course(p,17,0.1,rng.randf_range(21,52),ROCK,6)
-	for i in 1400:
-		var p := Vector3(rng.randf_range(-40,40),-0.018,rng.randf_range(-40,40))
-		if p.length()<12 or (p.x>14 and p.x<24 and p.z>11 and p.z<23):
-			continue
-		for k in 3:
-			var f := p+radial(0.09,k*2)
-			tri(f,f+X*0.055,f+UP*rng.randf_range(0.09,0.43)+Z*0.1,Color("8a5550"))
+	# Continuous ridgelines with different frequencies and depths.
+	for layer in 2:
+		var last := Vector3.ZERO
+		for i in 321:
+			var angle := TAU*i/320
+			var ridge := radial(11,angle)
+			var height := 6.0+layer*6+weather.get_noise_2d(ridge.x+layer*30,ridge.z)*15
+			height += weather.get_noise_2d(ridge.x*6,ridge.z*6)*4
+			var summit := radial(61+layer*15+height*.55,angle,height)
+			if i>0:
+				quad(last-UP*(last.y+10),last,summit,summit-UP*(height+10),DARK)
+			last = summit
 	bake(self,surface)
 
+# Worn slate, laid in broken runs with narrow seams and cleft faces.
 func trail(a: Vector3,b: Vector3):
-	var n := ceili(a.distance_to(b)*1.65)
+	var axis := (b-a).normalized()
+	var side := axis.cross(UP)
+	var n := ceili(a.distance_to(b)*1.62)
 	for j in n:
+		var spine := a.lerp(b,float(j)/n)+side*sin(j*0.68)*0.11
+		for i in range(-1,2):
+			if detail.randf() < 0.045+absf(i)*0.14:
+				continue
+			var p := spine+side*(i*0.65+detail.randf_range(-0.08,0.08))+axis*detail.randf_range(-0.12,0.12)
+			var h := detail.randf_range(0.001,0.026)
+			var radius := detail.randf_range(0.31,0.43)
+			var tint := Color("344048").lerp(Color("686f70"),detail.randf())
+			var start := detail.randf()
+			var prev := p+radial(radius,start)
+			for k in range(1,7):
+				var curr := p+radial(radius*(1.0 if k==6 else detail.randf_range(0.72,1.18)),start+k*TAU/6)
+				tri(p+UP*h,curr+UP*h,prev+UP*h,tint)
+				quad(prev-UP*0.02,curr-UP*0.02,curr+UP*h,prev+UP*h,ROCK)
+				prev = curr
+			if detail.randf()<0.28:
+				var edge := p+UP*(h+0.002)
+				tri(edge,edge+axis*0.28,edge+side*0.034,DARK)
+				tri(edge,edge+side*0.034,edge+side*0.16-axis*0.19,DARK)
+
+func roadside(p: Vector3) -> bool:
+	if absf(p.x)<1.25 and p.z>10 and p.z<31:
+		return true
+	if p.x>-13 and p.x<0 and absf(p.z-24-p.x/3.0)<1.3:
+		return true
+	if p.x>0 and p.x<14 and absf(p.z-21+p.x*0.308)<1.3:
+		return true
+	for road in ROUTES:
+		if p.distance_squared_to(Geometry3D.get_closest_point_to_segment(p,road[0],road[1]))<1.55:
+			return true
+	return false
+
+func tuft(p: Vector3):
+	var h := detail.randf_range(0.15,0.52)
+	var dry := detail.randf()<0.23
+	var tint := Color("ac8f5a") if dry else Color("617953")
+	for k in 6:
+		var spread := radial(detail.randf_range(0.06,0.2),k*2.4)
+		var base := p+spread
+		var w := spread.cross(UP).normalized()*detail.randf_range(0.018,0.055)
+		var tip := base+UP*h*detail.randf_range(0.45,1.1)+spread*0.8+X*0.06
+		tri(base-w,base+w,tip,tint.darkened(detail.randf()*0.48))
+		if k==0 and dry:
+			tri(tip-w*0.5,tip+w*0.5,tip+UP*0.11,Color("cfb57b"))
+
+func undergrowth():
+	# Batches have independent bounds so distant ground cover can be culled.
+	for x in range(-40,40,16):
+		for z in range(-40,40,16):
+			var populated := false
+			for k in 102:
+				var p := Vector3(x+detail.randf()*16,-0.018,z+detail.randf()*16)
+				if p.length()<11.4 or (p.x>14.3 and p.x<24 and p.z>11 and p.z<23):
+					continue
+				if roadside(p):
+					continue
+				populated = true
+				if k%4==0:
+					var scale_r := detail.randf_range(0.06,0.24)
+					course(p,scale_r,scale_r*0.35,scale_r*0.73,STONE.lerp(ROCK,detail.randf()),4)
+				elif weather.get_noise_2d(p.x,p.z)>-0.22:
+					tuft(p)
+					tuft(p+radial(0.39,k))
+					tuft(p+radial(0.59,k+1))
+				for j in 3:
+					var q := p+radial(0.5,j*2)
+					var axis := radial(detail.randf_range(0.07,0.27),detail.randf()*TAU)
+					tri(q,q+axis,q+axis.cross(UP)*0.54+UP*0.036,Color("665039") if j==0 else ROCK)
+			if populated:
+				bake(self,surface)
+				var batch := get_child(-1) as MeshInstance3D
+				batch.visibility_range_end = 36
+				batch.visibility_range_end_margin = 3
+
+# Swords left by the fallen, bound with strips of the keeper's banner.
+func memorials():
+	var lights: Array[Vector3] = []
+	for origin in [Vector3(-2.8,0,21.1),Vector3(3.2,0,23),Vector3(-3,0,15),Vector3(2.8,0,13),Vector3(-5.4,0,-25),Vector3(5.7,0,-28)]:
 		for i in 3:
-			var p := a.lerp(b,float(j)/n)+(b-a).normalized().cross(UP)*(i-1)*0.67
-			course(p-UP*0.03,0.41,0.39,rng.randf_range(0.035,0.064),STONE.lerp(EDGE,rng.randf()*0.55),6)
+			var p: Vector3 = origin+radial(i*0.45,i*2.3)
+			var h := detail.randf_range(0.64,1.37)
+			var guard := p+UP*h+X*detail.randf_range(-0.37,0.37)
+			course(p,0.38,0.17,0.17,ROCK,5)
+			branch(p,guard,0.055,0.086,EDGE)
+			branch(guard-X*0.31,guard+X*0.31,0.047,0.047,GOLD)
+			branch(guard,guard+UP*0.35,0.046,0.035,WOOD)
+			course(guard+UP*0.35,0.077,0.043,0.11,GOLD,5)
+			var end := guard+X*0.62-UP*0.45+Z*0.14
+			quad(guard,guard+X*0.23,end,end-X*0.12,CLOTH)
+			tri(end-X*0.12,end,end+X*0.32-UP*0.26,CLOTH)
+			var wax := p+Z*0.38
+			course(wax,0.052,0.046,0.25,Color("e2c090"),5)
+			lights.append(wax+UP*0.25)
+			for j in 9:
+				tuft(p+radial(0.68,j*2.4))
+	bake(self,surface)
+	for p in lights:
+		course(p,0.048,0,0.17,Color("ffd57a"),5)
+	bake(self,fire)
 
 func landmarks():
 	var p := Vector3(-12,0,20)
@@ -168,6 +288,8 @@ func hidden_path():
 func _ready():
 	rng.seed = 751
 	surface.vertex_color_use_as_albedo = true
+	surface.metallic_specular = .09
+	surface.roughness = .94
 	surface.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fire.vertex_color_use_as_albedo = true
 	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -204,6 +326,8 @@ func _ready():
 			course(p,0.55,0.37,0.21,ROCK)
 			obstacles.append(Vector3(p.x,0.25,p.z))
 	bake(self,surface)
+	undergrowth()
+	memorials()
 
 func _process(_dt: float):
 	var cam := get_viewport().get_camera_3d()

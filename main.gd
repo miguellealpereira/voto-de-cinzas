@@ -46,7 +46,14 @@ var level := 0
 var dawn := false
 var save_path := "user://vespera.cfg"
 
+var fx := preload("res://atmosphere.gd").new()
+var velocity := Vector3.ZERO
+var camera_yaw := 0.0
+var running := 0.0
+var hint_time := 5.0
+
 func _ready():
+	add_child(fx)
 	add_child(camera)
 	add_child(vale)
 	add_child(audio)
@@ -54,19 +61,6 @@ func _ready():
 	for actor in [hero,enemy]:
 		add_child(actor)
 		actor.setup(actor == enemy)
-		var shadow := MeshInstance3D.new()
-		var disk := CylinderMesh.new()
-		disk.height = .01
-		disk.top_radius = .82 if actor == enemy else .53
-		disk.bottom_radius = disk.top_radius
-		var ink := StandardMaterial3D.new()
-		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		ink.albedo_color = Color(0.03,0.01,0.07,0.52)
-		shadow.mesh = disk
-		shadow.material_override = ink
-		shadow.position.y = .035
-		actor.add_child(shadow)
 	add_child(flash)
 	flash.omni_range = 5
 	flash.light_energy = 0
@@ -159,6 +153,10 @@ func reset():
 	light = 0
 	vale.reveal(false)
 	yaw = 0
+	camera_yaw = 0
+	velocity = Vector3.ZERO
+	running = 0
+	hint_time = 5
 	for f in foes: f.revive()
 	hero.position = Vector3(0,0,26)
 	enemy.position = Vector3(0,0,-3)
@@ -167,9 +165,22 @@ func reset():
 	follow()
 
 func follow():
-	var back := enemy.position.direction_to(hero.position) if fighting else Vector3.BACK.rotated(Vector3.UP,yaw)
-	camera.position = hero.position + back*4.65 + Vector3.UP.cross(back)*.85 + Vector3.UP*(3.4+shake*sin(shake*108))
-	camera.look_at(hero.position-back*2.5+Vector3.UP*1.38)
+	var dt := get_physics_process_delta_time()
+	var offset := hero.position-enemy.position
+	var goal := atan2(offset.x,offset.z) if fighting else yaw
+	camera_yaw = lerp_angle(camera_yaw,goal,1-exp(-dt*14))
+	var back := Vector3.BACK.rotated(Vector3.UP,camera_yaw)
+	var right := Vector3.UP.cross(back)
+	var orbit := 4.65 if fighting else 3.92
+	var height := 3.38 if fighting else 2.38
+	camera.fov = 71.0+running*3.0 if not fighting else 74.0
+	camera.position = hero.position + back*orbit + right*.82 - velocity*.045
+	camera.position.y += height + shake*.42*sin(shake*108)
+	camera.look_at(hero.position-back*2.5+Vector3.UP*(1.38 if fighting else 1.5)+right*.20)
+
+func face(direction_to_face:Vector3,dt:float):
+	if direction_to_face.length_squared()>.0001:
+		hero.rotation.y = lerp_angle(hero.rotation.y,atan2(-direction_to_face.x,-direction_to_face.z),1-exp(-dt*22))
 
 func tell(message:String):
 	notice = message
@@ -258,7 +269,7 @@ func update_world(dt:float):
 				sound(525)
 	for point in markers:
 		var m = markers[point]
-		m.visible = not fighting and point.distance_to(hero.position)<27 and camera.position.distance_to(m.position)>7 and not camera.is_position_behind(m.position)
+		m.visible = not (point.z==11 and not candle) and not fighting and point.distance_to(hero.position)<27 and camera.position.distance_to(m.position)>7 and not camera.is_position_behind(m.position)
 		if point.z==11: m.text = "Catedral" if candle else "Vela de Luto"
 		if point.z==20: m.text = "Sino"
 		if point.z==30: m.text = "Brasa"
@@ -282,7 +293,8 @@ func update_world(dt:float):
 		save_progress()
 		tell("Almas recuperadas")
 	guide()
-	hud.hint = notice if timer>0 else hint
+	hint_time -= dt
+	hud.hint = notice if timer>0 else hint if hint_time>0 or not hud.context.is_empty() or near(14,17) else ""
 	hud.can_light = candle and not fighting and light<=0
 	hud.fighting = fighting
 	hud.info = "%d almas • +%d"%[souls,level] + (" • Dívida" if curse else "") + (" • Eco" if echo else "") + (" • Vela %ds"%ceili(light) if light>0 else "") + (" • Anel" if relic else "")
@@ -296,6 +308,7 @@ func command(kind:String):
 		return
 	if not active or roll>0 or heal>0 or parry>0: return
 	if kind=="dodge" and energy>=24 and attack<.23:
+		fx.play("roll")
 		roll = .44
 		energy -= 24
 		direction = movement().normalized()
@@ -332,18 +345,23 @@ func _physics_process(dt:float):
 		enemy.pose(0,-1,-1,false)
 		return
 	var motion := movement()
+	var old_life := life
 	shake = maxf(0,shake-dt)
 	roll -= dt
 	attack -= dt
 	heal -= dt
 	parry -= dt
 	if heal<=0 and heal+dt>0: life = minf(100,life+48)
-	var step := motion*dt*(1.3 if heal>0 or attack>0 else 4.6 if fighting else 6.5)
+	var pace := 1.3 if heal>0 or attack>0 else 4.6 if fighting else 6.5
+	velocity = velocity.move_toward(motion*pace,dt*(42 if motion.is_zero_approx() else 38))
+	running = lerpf(running,velocity.length()/6.5,1-exp(-dt*6))
+	var step := velocity*dt
 	if roll>0:
 		step = direction*dt*7.5
+		velocity = Vector3.ZERO
 		hero.look_at(hero.position+direction)
-	elif fighting: hero.look_at(enemy.position)
-	elif motion.length()>.01: hero.look_at(hero.position+motion)
+	elif fighting: face(enemy.position-hero.position,dt)
+	elif motion.length()>.01 and attack<=0: face(motion,dt)
 	if attack<=0 and roll<=0 and parry<=0: energy = minf(100,energy+dt*30)
 	if fighting: hero.position = (hero.position+step).limit_length(9.45)
 	else: explore(step)
@@ -355,6 +373,10 @@ func _physics_process(dt:float):
 	else:
 		enemy.pose(0,-1,-1,false)
 		patrol(dt)
+	if life<old_life:
+		hero.hurt = 1
+		fx.play("hit")
+	fx.update(hero,hero.blade_tip,1-attack/(.86 if heavy else .5) if attack>0 else -1,roll>0,echo)
 	flash.position = (enemy.position if wind>0 and heal<=0 else hero.position) + Vector3.UP*1.65
 	flash.light_color = Color("8fffc5") if heal>0 else Color("ff4422") if wind>0 or shake>.1 else Color("99edff")
 	flash.light_energy = 4 if heal>0 else maxf(shake*40,3*(1-wind/duration) if wind>0 else 1 if light>0 else 0)
@@ -371,7 +393,9 @@ func combat(dt:float) -> String:
 	var impact := .37 if heavy else .25
 	if attack<=impact and attack+dt>impact and dist<3.05:
 		guard -= damage()
+		enemy.hurt = 1
 		if heavy: echo = false
+		fx.play("hit")
 		shake = .08
 	cooldown -= dt*speed
 	if wind>0:
@@ -444,11 +468,12 @@ func patrol(dt:float):
 					return
 	if target==null: return
 	if (attack>0 or parry>0) and nearest>.05:
-		hero.look_at(target.position)
+		face(target.position-hero.position,dt)
 	var impact := .37 if heavy else .25
 	if attack<=impact and attack+dt>impact:
 		target.hp -= damage()
 		if heavy: echo = false
+		fx.play("hit")
 		shake = .08
 		if target.hp<=0:
 			target.hide()

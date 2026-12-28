@@ -1,18 +1,20 @@
 extends Node3D
 
 # Each bay is a baked surface so an entire buttress can be hidden at once.
-const ROCK := Color("393647")
-const STONE := Color("57505e")
-const EDGE := Color("8a7980")
-const GOLD := Color("c08a57")
-const DARK := Color("201d2a")
-const CLOTH := Color("881c30")
+const ROCK := Color("273742")
+const STONE := Color("50616a")
+const EDGE := Color("829196")
+const GOLD := Color("947245")
+const DARK := Color("0b131b")
+const CLOTH := Color("721724")
 const UP := Vector3.UP
 var rng := RandomNumberGenerator.new()
 var st := SurfaceTool.new()
 var surface := StandardMaterial3D.new()
 var fire := StandardMaterial3D.new()
 var bays: Array[Node3D] = []
+var noise_map: ImageTexture
+var halo := QuadMesh.new()
 var flames: Array[Node3D] = []
 
 func tri(a: Vector3,b: Vector3,c: Vector3,col: Color):
@@ -42,7 +44,8 @@ func bake(parent: Node3D,mat: Material):
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
 	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if parent==self or mat==fire:
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(m)
 	st.clear()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -56,7 +59,12 @@ func pavement():
 		for j in count:
 			var a := TAU*(j+offset)/count
 			var b := a+TAU/count-0.017/(r+0.5)
-			var col := STONE.lerp(ROCK,rng.randf())
+			var col := STONE.lerp(ROCK,0.18+0.74*rng.randf())
+			if rng.randf()<0.18:
+				var fissure := a+(b-a)*rng.randf_range(0.25,0.73)
+				var v := radial(r+0.49,fissure+0.052/(r+0.6),0.003)
+				tri(radial(r,fissure,0.003),v,v+Vector3(0.024,0,0.021),DARK)
+				tri(v,v+Vector3(0.024,0,0.021),radial(r+0.77,fissure,0.003),DARK)
 			quad(radial(r,a),radial(r,b),radial(r+0.776,b),radial(r+0.776,a),col)
 	for r in [1.6,3.12,3.2,8.82,9.52,9.62,10.0]:
 		for j in 96:
@@ -96,11 +104,28 @@ func bay(index: int):
 			var edge := Vector3(0.43*s,0.58,0)
 			quad(prev,v,v+edge,prev+edge,ROCK if i%2 else STONE)
 			quad(prev,v,v+Vector3.BACK*0.31,prev+Vector3.BACK*0.31,EDGE)
+			var trim := Vector3(0.08*s,0.14,0)
+			var lip := Vector3.BACK*0.31
+			quad(prev+lip,v+lip,v+lip+trim,prev+lip+trim,EDGE)
+			quad(prev+lip+trim,v+lip+trim,v+lip+edge,prev+lip+edge,ROCK)
+			quad(prev+edge,v+edge,v+edge+lip,prev+edge+lip,STONE)
 			prev = v
+	if not ruined:
+		for i in 16:
+			var a := TAU*i/16
+			var b := TAU*(i+1)/16
+			var center := UP*6.23+Vector3.BACK*0.16
+			var d := Vector3(cos(a),sin(a),0)
+			var e := Vector3(cos(b),sin(b),0)
+			quad(center+d*0.73,center+e*0.73,center+e*0.88,center+d*0.88,EDGE)
+			if i%2==0:
+				tri(center+e*0.17,center+d*0.73,center+d*0.73+e*0.12,STONE)
+		course(UP*8.1,0.42,0.27,0.49,STONE)
+		course(UP*8.59,0.29,0,1.87,DARK,6)
 	if index%2==1 and index!=7 and not ruined:
 		for s in [-1.0,1.0]:
-			quad(Vector3(0,7,0),Vector3(0.81*s,7,0),Vector3(0.81*s,2.3,0),Vector3(0,1.4,0.12),CLOTH)
-			tri(Vector3(0,5.7,0.16),Vector3(0.32*s,4.6,0.16),Vector3(0,2.8,0.16),GOLD)
+			quad(Vector3(0,5.4,0),Vector3(0.72*s,5.4,0),Vector3(0.81*s,2.3,0),Vector3(0,1.4,0.12),CLOTH)
+			tri(Vector3(0,5.2,0.16),Vector3(0.32*s,4.6,0.16),Vector3(0,2.8,0.16),GOLD)
 	for i in 18:
 		var x := rng.randf_range(-2.6,2.6)
 		if index in [0,7] and absf(x)<1.75:
@@ -119,6 +144,21 @@ func bay(index: int):
 		course(radial(0.19,i*TAU/7),0.14,0,rng.randf_range(0.3,0.84),Color("ff6021"),5)
 	course(Vector3.ZERO,0.18,0,1.04,Color("ffdf7b"),6)
 	bake(flame,fire)
+	var shine := MeshInstance3D.new()
+	shine.mesh = halo
+	shine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shine.position.y = 0.42
+	flame.add_child(shine)
+	if index%2==0:
+		var torch := OmniLight3D.new()
+		torch.position = bowl+UP*2.12
+		torch.omni_range = 5.9
+		torch.light_color = Color("ff853b")
+		torch.light_energy = 5.1
+		torch.distance_fade_enabled = true
+		torch.distance_fade_begin = 15
+		torch.distance_fade_length = 5
+		root.add_child(torch)
 
 func atmosphere():
 	var world := WorldEnvironment.new()
@@ -131,42 +171,79 @@ func atmosphere():
 	mat.shader.code = """
 shader_type sky;
 uniform float dawn = 0.0;
+uniform sampler2D cloud_map : repeat_enable,filter_linear_mipmap;
 void sky(){
 	vec3 d = EYEDIR;
-	float r = distance(d, normalize(vec3(0.0,0.155,-1.0)));
-	vec3 skycol = mix(vec3(0.56,0.23,0.16),vec3(0.037,0.028,0.081),smoothstep(-0.16,0.51,d.y));
-	float veil = sin(10.0*d.x + 7.0*d.z + 2.8*sin(7.0*d.z) + 2.0*d.y);
-	skycol += vec3(0.045,0.21,0.24) * smoothstep(-0.05,0.8,-d.z) * exp(-abs(d.y-0.38-veil*0.08)*6.0);
-	skycol += vec3(1.0,0.27,0.09)*(exp(-r*7.0)+1.6*exp(-abs(r-0.108)*110.0));
-	COLOR = mix(vec3(0.046,0.021,0.045),skycol,smoothstep(0.1,0.108,r));
-	COLOR = mix(COLOR,mix(vec3(1.0,0.69,0.35),vec3(0.13,0.38,0.61),smoothstep(0.0,0.63,d.y))+vec3(1.0,0.89,0.52)*exp(-r*13.0),dawn);
+	float r = distance(d, normalize(vec3(0.23,0.32,-1.0)));
+	vec2 p = d.xz/(0.38+max(d.y,-0.19));
+	float low = texture(cloud_map,p*0.67).r;
+	float high = texture(cloud_map,p*1.94+low*0.14).r;
+	float billow = smoothstep(0.34,0.67,low*0.71+high*0.29);
+	vec3 night = mix(vec3(0.25,0.49,0.56),vec3(0.008,0.037,0.077),smoothstep(-0.05,0.60,d.y));
+	vec3 day = mix(vec3(1.0,0.69,0.35),vec3(0.13,0.38,0.61),smoothstep(0.0,0.63,d.y));
+	vec3 base = mix(night,day,dawn);
+	vec3 clouds = mix(base*0.27,base*1.12,billow);
+	vec3 light = mix(vec3(1.0,0.51,0.21),vec3(1.0,0.89,0.52),dawn);
+	float corona = exp(-r*6.7)*(0.4+high*1.25)+1.5*exp(-abs(r-0.106)*151.0);
+	vec3 disk = mix(vec3(0.009,0.018,0.029),light,dawn);
+	COLOR = mix(disk,clouds+light*corona,smoothstep(0.099,0.106,r));
+	COLOR += base*smoothstep(0.54,0.81,high)*0.26;
 }
 """
+	mat.set_shader_parameter("cloud_map",noise_map)
 	env.sky.sky_material = mat
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("b3b6df")
-	env.ambient_light_energy = 0.68
+	env.ambient_light_color = Color("99b8ce")
+	env.ambient_light_energy = 0.42
 	env.fog_enabled = true
-	env.fog_light_color = Color("806179")
+	env.fog_light_color = Color("355565")
 	env.fog_height = 0.27
-	env.fog_height_density = 0.075
+	env.fog_height_density = 0.043
 	env.fog_density = 0.019
 	env.fog_sky_affect = 0.08
 	world.environment = env
 	add_child(world)
 	var rim := DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-34,168,0)
-	rim.light_color = Color("ffab76")
-	rim.light_energy = 1.85
+	rim.rotation_degrees = Vector3(-31,146,0)
+	rim.light_color = Color("a7dcff")
+	rim.light_energy = 1.68
+	rim.shadow_enabled = true
+	rim.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	rim.directional_shadow_max_distance = 25
+	rim.shadow_bias = 0.085
+	rim.shadow_normal_bias = 1.1
+	rim.shadow_opacity = 0.83
 	add_child(rim)
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-48,-37,0)
-	moon.light_color = Color("c1dfff")
-	moon.light_energy = 0.94
+	moon.light_color = Color("ffdda9")
+	moon.light_energy = 0.42
 	add_child(moon)
 
 func _ready():
 	rng.seed = 459
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.026
+	noise.fractal_octaves = 5
+	var image := noise.get_seamless_image(256,256)
+	image.generate_mipmaps()
+	noise_map = ImageTexture.create_from_image(image)
+	var gradient := GradientTexture2D.new()
+	gradient.gradient = Gradient.new()
+	gradient.gradient.colors = PackedColorArray([Color("ffa34ce0"),Color("fb561329"),Color("fc250000")])
+	gradient.gradient.offsets = PackedFloat32Array([0,0.34,1])
+	gradient.fill = GradientTexture2D.FILL_RADIAL
+	gradient.fill_from = Vector2(0.5,0.5)
+	gradient.fill_to = Vector2(1,0.5)
+	var glow := StandardMaterial3D.new()
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	glow.albedo_texture = gradient
+	halo.size = Vector2(3.2,3.2)
+	halo.material = glow
+	surface.roughness = 0.67
 	surface.vertex_color_use_as_albedo = true
 	surface.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fire.vertex_color_use_as_albedo = true

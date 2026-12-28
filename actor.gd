@@ -16,8 +16,20 @@ var _crown: Node3D
 var _edge: Node3D
 var _seal: Node3D
 var _guard := 0.0
+var blade_tip: Node3D
+var hurt := 0.0
+var _blade: Node3D
+var _shins: Array[Node3D] = []
+var _boots: Array[Node3D] = []
+var _anchors: Array[Vector3] = []
+var _previous := Vector3.ZERO
+var _travel := Vector3.ZERO
+var _fringe: Node3D
+var _lift := 0.0
+var _lean := 0.0
+
 var _weight := 0.0
-var _attack_phase := -1.0
+
 
 const INK = "101322"
 const DARK = "242738"
@@ -64,11 +76,12 @@ func _plate(n: Node3D, tint: String, x: float, y: float, z: float, h: float, lo:
 
 func setup(boss: bool):
 	_boss = boss
+	_previous = position
 	_pivot = _bone(self,Vector3.UP)
 	_pivot.scale = Vector3.ONE * (1.5 if boss else 1.0)
 	_pivot.position.y = _pivot.scale.y
 	_body = _bone(_pivot,Vector3.ZERO)
-	_cloak = _bone(_body,Vector3(0,.51,.18))
+	_cloak = _bone(_body,Vector3(0,.51,.246))
 	_arm = _bone(_body,Vector3(-.345,.465,0))
 	_off = _bone(_body,Vector3(.345,.465,0))
 	_crown = _bone(_body,Vector3(0,.72,.29))
@@ -98,14 +111,22 @@ func setup(boss: bool):
 	_plate(_body,trim,0,.6,-.207,.22,0,.04,.8,4)
 	_plate(_body,trim,0,.78,0,.21,.068,.009,3.4,4)
 	for side in [-1,1]:
-		var leg := _bone(_pivot,Vector3(.159*side,-.075,0))
+		var leg := _bone(_pivot,Vector3(.166*side,0,0))
+		var shin := _bone(_pivot,Vector3.ZERO)
+		var boot := _bone(_pivot,Vector3.ZERO)
 		_legs.append(leg)
-		_plate(leg,INK,0,-.81,0,.81,.096,.134)
-		_plate(leg,steel,0,-.79,0,.34,.094,.134,.98,6)
-		_plate(leg,trim,0,-.5,0,.023,.14,.14)
-		_plate(leg,steel,0,-.5,-.075,.154,.103,.128,.95,5)
-		_plate(leg,DARK,0,-.925,-.066,.151,.128,.106,1.65)
-		_plate(leg,trim,0,-.912,-.069,.015,.132,.132,1.65)
+		_shins.append(shin)
+		_boots.append(boot)
+		_anchors.append(position+basis*Vector3(.18*side,.12,0)*_pivot.scale.y)
+		_plate(leg,INK,0,-.49,0,.49,.091,.137)
+		_plate(leg,steel,0,-.32,0,.14,.119,.135,.95,6)
+		_plate(shin,INK,0,-.49,0,.52,.08,.105)
+		_plate(shin,steel,0,-.426,0,.365,.089,.122,.98,6)
+		_plate(shin,trim,0,-.097,0,.028,.129,.132)
+		_plate(shin,steel,0,-.095,-.072,.16,.103,.122,.95,5)
+		_plate(boot,DARK,0,-.12,-.052,.151,.123,.101,1.66)
+		_plate(boot,trim,0,-.106,-.053,.018,.128,.13,1.66)
+		_plate(boot,steel,0,-.077,-.134,.09,.101,.079,1.2)
 		var arm := _arm if side < 0 else _off
 		_plate(arm,INK,0,-.68,0,.68,.092,.12)
 		_plate(arm,steel,0,-.57,0,.255,.089,.13)
@@ -117,17 +138,33 @@ func setup(boss: bool):
 			_plate(arm,trim,.073*side,.06,0,.259,.088,0,.85,5,.153*side)
 			_plate(_body,trim,.119*side,.81,0,.185,.079,.055,1,5,.179*side)
 			_plate(_body,trim,.298*side,.995,0,.214,.055,0,1,5,-.036*side)
-	# Torn, pleated mantle with an embroidered spine.
-	for j in 12:
-		var points: Array[Vector3] = []
+	# Separate lower hinge gives the trailing edge its own inertia.
+	_fringe = _bone(_cloak,Vector3(0,-.59,.095))
+	for j in 16:
+		var strip: Array[Vector3] = []
 		for k in [j,j+1]:
-			var f: float = (k-6)/6.0
-			points.append(Vector3(f*.27,0,.025*(k%2)))
-			points.append(Vector3(f*.51,-1.34+.22*absf(f)+.095*(k%2),.18+.089*(k%2)))
+			var f: float = (k-8)/8.0
+			strip.append(Vector3(f*.317,0,.035*(k%2)))
+			strip.append(Vector3(f*.421,-.59,.095+.061*(k%2)))
+			strip.append(Vector3(f*.534,-1.31+.22*absf(f)+.12*(k%2),.208+.112*(k%2)))
 		var tint := cloth if j%2 else lining
-		_tri(_cloak,tint,points[0],points[2],points[1])
-		_tri(_cloak,tint,points[1],points[2],points[3])
-	_tri(_cloak,trim,Vector3(-.055,-.05,.039),Vector3(.055,-.05,.039),Vector3(0,-.98,.226))
+		if j==0 or j==15: tint = trim
+		_tri(_cloak,tint,strip[0],strip[3],strip[1])
+		_tri(_cloak,tint,strip[1],strip[3],strip[4])
+		var mid := _fringe.position
+		_tri(_fringe,tint,strip[1]-mid,strip[4]-mid,strip[2]-mid)
+		_tri(_fringe,tint,strip[2]-mid,strip[4]-mid,strip[5]-mid)
+	# Gilded eclipse and split shooting star.
+	for j in 24:
+		var a := TAU*j/24
+		var u := Vector3(sin(a),cos(a),-.17*cos(a))
+		var v := Vector3(cos(a),-sin(a),.17*sin(a))
+		var origin := Vector3(0,-.274,.107)
+		_tri(_cloak,trim,origin+.134*u-.022*v,origin+.134*u+.022*v,origin+(.212 if j%3==0 else .155)*u)
+	for side in [-1,1]:
+		_tri(_cloak,trim,Vector3(0,-.094,.088),Vector3(.052*side,-.263,.112),Vector3(0,-.58,.179))
+		_tri(_fringe,trim,Vector3(0,0,.079),Vector3(.039*side,-.091,.108),Vector3(0,-.51,.224))
+		_plate(_body,trim,side*.257,.456,.256,.095,.061,.048,.83,6)
 	if boss:
 		for i in 36:
 			var a := TAU*i/36
@@ -141,6 +178,8 @@ func setup(boss: bool):
 			_tri(_off,trim,Vector3(.21,-.15,-.11),Vector3(.21,-.28,-.11+.04*s),Vector3(.21,-.79,-.11))
 	# Greatsword with diamond cross section, runic channel and swept guard.
 	var blade := _bone(_arm,Vector3(0,-.605,0))
+	_blade = blade
+	blade_tip = _bone(blade,Vector3(0,1.59,0))
 	blade.rotation.x = -PI/2
 	blade_light.reparent(blade,false)
 	blade_light.position = Vector3.ZERO
@@ -173,7 +212,7 @@ func setup(boss: bool):
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.roughness = .59
+	mat.roughness = .72
 	mat.metallic = .25
 	_glow = StandardMaterial3D.new()
 	_glow.emission_enabled = true
@@ -199,33 +238,92 @@ func setup(boss: bool):
 	_surfaces.clear()
 	pose(0,-1,-1,false)
 
-func pose(speed: float, attack: float, roll: float, rage: bool):
-	_attack_phase = attack
-	var dt := get_process_delta_time()
+# Each planted ankle stays in parent space until toe-off. The free foot
+# follows a predicted landing, using the measured local movement vector.
+func _gait(dt: float, tuck: float):
+	var length := _pivot.scale.y
+	var delta := position-_previous
+	_previous = position
+	var velocity := (basis.inverse()*delta).slide(Vector3.UP)/length
+	if velocity.length()>.35 or tuck>0:
+		velocity = Vector3.ZERO
+	velocity /= maxf(.001,dt)
+	var rate := velocity.length()
+	var running := clampf(rate/6.5,0,1)
+	var cycle := 1.25+1.32*running
+	var contact := .49-.18*running
+	_travel = _travel.lerp(velocity,1-exp(-dt*19))
+	_lift = move_toward(_lift,minf(1,rate/.85),dt*10)
+	if rate>.08: _step = fposmod(_step+cycle*dt,1.0)
+	_lean = lerpf(_lean,clampf(-_travel.z/6.5,-.6,1),1-exp(-dt*12))
+	var bounce := sin(TAU*(_step*2-contact))*running*.041
+	_pivot.position.y = length*lerpf(.956-bounce-.028*running-.059*_weight,.862,tuck)
+	for i in 2:
+		var phase := fposmod(_step+i*.5,1.0)
+		var side := -1 if i==0 else 1
+		var base := Vector3(.184*side,.12,-.025*side)
+		base.z += .143*side*clampf(absf(_travel.x)*.4,0,1)
+		var local := basis.inverse()*(_anchors[i]-position)/length
+		var swing := clampf((phase-contact)/(1-contact),0,1)
+		if rate<.08 or tuck>0:
+			local = local.move_toward(base,dt*4.8)
+		elif swing>0:
+			var reach := velocity*(contact*.5/cycle)
+			local = base+reach*(2*smoothstep(.0,1.,swing)-1)
+			# Continue the backward arc beyond toe-off to avoid a velocity pop.
+			local -= velocity.normalized()*.142*sin(TAU*swing)*running
+			local.y += (.133+.18*running)*sin(PI*swing)
+		if local.distance_to(base)>.685:
+			local = base+(local-base).limit_length(.685)
+		_anchors[i] = position+basis*local*length
+		var hip := _legs[i].position
+		var foot := local-Vector3.UP*_pivot.position.y/length
+		foot = foot.lerp(Vector3(.192*side,-.275,.155),tuck)
+		var span := (foot-hip).limit_length(.968)
+		var pole := Vector3(.15*side,0,-1).slide(span.normalized()).normalized()
+		var knee := hip+.5*span+pole*sqrt(maxf(0,.485*.485-span.length_squared()*.25))
+		_legs[i].quaternion = Quaternion(Vector3.DOWN,(knee-hip).normalized())
+		_shins[i].position = knee
+		_shins[i].quaternion = Quaternion(Vector3.DOWN,(hip+span-knee).normalized())
+		_boots[i].position = hip+span
+		_boots[i].rotation.x = -.48*sin(PI*swing)*_lift-.89*tuck
+
+func pose(_speed: float, attack: float, roll: float, rage: bool):
+	var dt := get_physics_process_delta_time()
 	_clock += dt
-	_step += dt*speed*(6 if _boss else 10)
-	var stride := sin(_step)*speed
-	var tuck := sin(PI*maxf(0,roll))
-	var swing := sin(PI*maxf(0,attack))
-	_pivot.rotation.x = -TAU*maxf(0,roll)
-	_pivot.position.y = _pivot.scale.y*(1-.26*tuck)
-	_body.position.y = absf(stride)*.052 + sin(_clock*2)*.012
-	_body.rotation.x = -.11*speed-.54*tuck
-	_body.rotation.y = stride*.089+swing*(.95-attack*2.36)
-	_cloak.rotation.x = -.27*speed-.055*sin(_clock*3)
-	_legs[0].rotation.x = stride*.61+tuck
-	_legs[1].rotation.x = -stride*.61+tuck
-	_off.rotation.x = .29+.28*stride+.54*tuck
-	_arm.rotation.z = -.31-.64*swing
-	_arm.rotation.x = -.29-.18*stride+1.9*swing*(1-smoothstep(.4,.76,attack))+.37*tuck
-	_arm.rotation.y = swing*(1.29-2.62*smoothstep(.36,.79,attack))
+	hurt = move_toward(hurt,0,dt*4.4)
+	var r := maxf(0,roll)
+	var tuck := smoothstep(0,.24,r)*(1-smoothstep(.72,1,r))
+	_pivot.rotation.x = -TAU*smoothstep(.109,.915,r)
+	_gait(dt,tuck)
+	var stride := sin(_step*TAU)*_lift
+	var t := maxf(0,attack)
+	var impact := .5+.07*_weight
+	var load := smoothstep(0,impact-.129,t)
+	var cut := smoothstep(impact-.147,impact+.147,t)
+	var recover := 1-smoothstep(impact+.151,1,t)
+	var arc := load*recover
+	var recoil := hurt*hurt
+	var twist := (.74-1.57*cut)*arc
+	_body.position = Vector3(stride*.027,.011*sin(_clock*2)-.09*tuck,.32*tuck+.136*recoil)
+	_body.rotation = Vector3(-.21*_lean-1.01*tuck+.34*recoil+(.12-.41*cut)*arc,twist+.137*stride,-.16*recoil-.027*_travel.x)
+	_off.rotation = Vector3(.31+.35*stride+.53*tuck+.35*arc,0,.176+.36*arc)
+	_arm.rotation = Vector3(.19-.44*stride+arc*(1.66-.76*cut)+.41*tuck,0,-.266-.29*arc)
+	# The wrist drives a wide horizontal slash or a descending diagonal.
+	var yaw := lerpf(.88,(1.94-4.21*cut)*(1-.36*_weight),arc)
+	var pitch := lerpf(-.27,lerpf(.84+.61*_weight,-.48,cut+.23*_weight*sin(PI*cut)),arc)
+	var orientation := Basis.from_euler(Vector3(pitch-PI/2,yaw,0))
+	var folded := Basis(Vector3.BACK,PI/2)
+	_blade.basis = (_body.basis*_arm.basis).inverse()*orientation.slerp(folded,tuck)
+	_cloak.rotation = Vector3(-.12-.22*maxf(_lean,0)-.077*sin(_clock*3)-.4*arc,-twist*.6,.062*_travel.x)
+	_fringe.rotation = Vector3(-.075-.19*sin(_clock*5.4)-.14*_lift,.13*sin(_clock*4),.077*stride)
+	_cloak.scale.y = (1.0 if _boss else .605)-.26*tuck
 	_crown.rotation.z = _clock*(.21 if rage else .065)
 	_glow.emission_energy_multiplier = 4+sin(_clock*9) if rage else 2.0
 
 func effects(echo: bool, parrying: bool, heavy: bool):
-	if _boss:
-		return
-	var dt := get_process_delta_time()
+	if _boss: return
+	var dt := get_physics_process_delta_time()
 	_edge.visible = echo
 	if echo:
 		_edge.scale.x = 1.04+.04*sin(_clock*11)
@@ -237,11 +335,4 @@ func effects(echo: bool, parrying: bool, heavy: bool):
 	if parrying:
 		_seal.rotation.x = _clock*3
 		_seal.scale = Vector3.ONE*(.8+.3*_guard)
-	_weight = move_toward(_weight,float(heavy),dt*8)
-	# Brace during wind-up, then drive the blade down past the target.
-	var release := smoothstep(.36,.74,_attack_phase)
-	_body.position.y -= .10*_weight
-	_body.rotation.x += (.15-.49*release)*_weight
-	_arm.rotation.x += (.67-1.18*release)*_weight
-	_arm.rotation.z -= .36*_weight
-	_cloak.rotation.x -= .25*_weight
+	_weight = move_toward(_weight,float(heavy),dt*10)

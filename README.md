@@ -1,6 +1,6 @@
 # Voto de Cinzas
  
-[Baixar APK Android 0.3](https://github.com/miguellealpereira/voto-de-cinzas/raw/refs/heads/main/android/Voto-de-Cinzas.apk) · [Versão 0.2](https://github.com/miguellealpereira/voto-de-cinzas/raw/b1440a5/android/Voto-de-Cinzas.apk) · [Versão 0.1](https://github.com/miguellealpereira/voto-de-cinzas/raw/1d06832/android/Voto-de-Cinzas.apk)
+[Baixar APK Android 0.4](https://github.com/miguellealpereira/voto-de-cinzas/raw/refs/heads/main/android/Voto-de-Cinzas.apk) · [Versão 0.3](https://github.com/miguellealpereira/voto-de-cinzas/raw/3c443c1/android/Voto-de-Cinzas.apk) · [Versão 0.2](https://github.com/miguellealpereira/voto-de-cinzas/raw/b1440a5/android/Voto-de-Cinzas.apk) · [Versão 0.1](https://github.com/miguellealpereira/voto-de-cinzas/raw/1d06832/android/Voto-de-Cinzas.apk)
 
 A cada atualização do jogo, publique o código e o APK assinado juntos no GitHub. Mantenha o caminho android/Voto-de-Cinzas.apk, atualize os links e confira o arquivo publicado. Guarde as chaves de assinatura fora do repositório.
 
@@ -15,6 +15,12 @@ Os modelos editáveis em models são cópias estáticas em GLB. As malhas e anim
 Para Android, instale os modelos de exportação oficiais da versão da Godot e configure o SDK Android e Java no editor. O preset Android gera um APK sem assinatura. Assine com apksigner usando sua própria chave antes da instalação. Não inclua chaves no Git.
 
 Engine Godot sob licença MIT. https://godotengine.org/license/
+
+## Movimento e atmosfera • 0.4
+
+O cavaleiro agora usa pernas articuladas com apoio dos pés calculado pelo deslocamento. A câmera acompanha a aceleração e as curvas. O arco da espada segue a ponta da lâmina. O áudio de vento, passos, rolamento e impacto é gerado em atmosphere.gd.
+
+O vale ganhou ruínas, memoriais, vegetação, serras ao fundo, cinzas suspensas e iluminação de luar. O amanhecer e os dados de progresso da 0.3 foram preservados. Para atualizar, instale o APK sobre o anterior sem desinstalar.
 
 ## Fortaleza de Véspera • 0.3
 

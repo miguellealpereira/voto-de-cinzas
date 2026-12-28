@@ -45,7 +45,7 @@ func run():
 	assert(g.active and not g.fighting)
 	g.audio.stop()
 	for foe in g.foes: foe.audio.stop()
-	await create_timer(.15).timeout
+	await create_timer(.55).timeout
 	g.queue_free()
 	await process_frame
 	await process_frame

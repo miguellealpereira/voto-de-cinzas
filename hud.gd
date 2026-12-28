@@ -27,7 +27,7 @@ var _stick := Vector2.ZERO
 var _pressed := {}
 const GOLD := Color("d6ac69")
 const IVORY := Color("fff0cd")
-const INK := Color("0e0b11da")
+const INK := Color("0a1118ad")
 const NAMES := ["Golpe", "Esquiva", "Cura", "Pesado", "Aparar", "Vela"]
 const KINDS := ["attack", "dodge", "heal", "heavy", "parry", "candle"]
 const RADII := [78.0, 64.0, 53.0, 59.0, 58.0, 53.0]
@@ -238,7 +238,7 @@ func _draw() -> void:
 		_bar(Vector2(mid-202,68),404,13,_boss,Color("ae2838"))
 	else:
 		_compass(mid)
-	_fit(info, Vector2(size.x - 222, 65), 368, 21, GOLD)
+	_fit(info.replace(" • +0",""), Vector2(size.x - 222, 65), 368, 21, GOLD)
 	_fit(hint, Vector2(mid, 170 if not _warning.is_empty() else 143), size.x - 200, 22, IVORY)
 	if not context.is_empty():
 		var box := _context_rect()
@@ -260,8 +260,8 @@ func _draw() -> void:
 		var p: Vector2 = _buttons()[i]
 		var r: float = RADII[i]
 		draw_circle(p,r,Color("643729ea") if i in _pressed.values() else INK)
-		draw_circle(p,r,GOLD,false,2,true)
-		draw_circle(p,r-6,Color(GOLD,.45),false,1,true)
+		draw_circle(p,r,Color(GOLD,.7),false,1.5,true)
+		draw_circle(p,r-6,Color(GOLD,.25),false,1,true)
 		_text(NAMES[i],p+Vector2(0,27),18 if i >= 3 else 20)
 		var a := p - Vector2(0,15)
 		if i == 0:

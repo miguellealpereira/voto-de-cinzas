@@ -28,6 +28,8 @@ func run():
 	g.life = 1
 	for i in 165: g._physics_process(1./60)
 	assert(not g.active and g.lost==35 and g.souls==0)
+	g.fx.sounds.wind.stop()
+	await create_timer(.08).timeout
 	g.queue_free()
 	await process_frame
 	g = game()
@@ -46,11 +48,15 @@ func run():
 	g.won = true
 	g.interact()
 	assert(g.dawn)
+	g.fx.sounds.wind.stop()
+	await create_timer(.08).timeout
 	g.queue_free()
 	await process_frame
 	g = game()
 	assert(g.dawn and g.won and g.memory_count()==3 and g.level==1 and g.souls==105 and not g.enemy.visible)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	g.fx.sounds.wind.stop()
+	await create_timer(.08).timeout
 	g.queue_free()
 	await create_timer(.25).timeout
 	print("PROGRESS PASS")
