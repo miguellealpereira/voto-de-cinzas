@@ -21,8 +21,28 @@ var direction := Vector3.ZERO
 var shake := 0.0
 var flash := OmniLight3D.new()
 
+var vale := preload("res://vale.gd").new()
+var yaw := 0.0
+var fighting := false
+var won := false
+var candle := false
+var light := 0.0
+var curse := false
+var souls := 0
+var relic := false
+var echo := false
+var heavy := false
+var parry := 0.0
+var notice := ""
+var timer := 0.0
+var audio := AudioStreamPlayer.new()
+var memories := {}
+var markers := {}
+
 func _ready():
 	add_child(camera)
+	add_child(vale)
+	add_child(audio)
 	add_child(preload("res://arena.gd").new())
 	for actor in [hero,enemy]:
 		add_child(actor)
@@ -59,6 +79,46 @@ func _ready():
 	hud.action.connect(command)
 	reset()
 
+	hud.turn.connect(func(delta): 
+		if active and not fighting: yaw -= delta*.005)
+	for point in [Vector3(-23,0,-18),Vector3(21,0,-24),Vector3(-28,0,8)]:
+		var orb := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = .27
+		mesh.height = .54
+		var orb_mat := StandardMaterial3D.new()
+		orb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		orb_mat.albedo_color = Color("a3ffff")
+		mesh.material = orb_mat
+		orb.mesh = mesh
+		add_child(orb)
+		orb.position = point+Vector3.UP*1.5
+		memories[point] = orb
+	for point in [Vector3(0,0,11),Vector3(-12,0,20),Vector3(0,0,30),Vector3(28,0,17)]:
+		var marker := Label3D.new()
+		marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		marker.font_size = 64
+		marker.pixel_size = .009
+		marker.modulate = Color("ffe0a2")
+		add_child(marker)
+		marker.position = point+Vector3.UP*3.8
+		markers[point] = marker
+	update_world(0)
+
+func sound(freq:float):
+	var stream := AudioStreamWAV.new()
+	stream.mix_rate = 16000
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	var bytes := PackedByteArray()
+	bytes.resize(22400)
+	for i in 11200:
+		var t := i/16000.0
+		var a := TAU*freq*t
+		bytes.encode_s16(i*2,int((sin(a)+.45*sin(a*2.71)+.24*sin(a*4.1))*14000*exp(-7*t)))
+	stream.data = bytes
+	audio.stream = stream
+	audio.play()
+
 func reset():
 	life = 100
 	energy = 100
@@ -72,107 +132,231 @@ func reset():
 	shake = 0
 	cooldown = 1
 	ring.hide()
-	hero.position = Vector3(0,0,4)
+	fighting = false
+	echo = false
+	parry = 0
+	timer = 0
+	light = 0
+	vale.reveal(false)
+	yaw = 0
+	hero.position = Vector3(0,0,26)
 	enemy.position = Vector3(0,0,-3)
 	hero.look_at(enemy.position)
 	enemy.look_at(hero.position)
 	follow()
 
-func camera_right(back:Vector3) -> Vector3:
-	return Vector3.UP.cross(back)
-
 func follow():
-	var back := enemy.position.direction_to(hero.position)
-	camera.position = hero.position + back*4.65 + camera_right(back)*.85 + Vector3.UP*(3.4+shake*sin(shake*108))
+	var back := enemy.position.direction_to(hero.position) if fighting else Vector3.BACK.rotated(Vector3.UP,yaw)
+	camera.position = hero.position + back*4.65 + Vector3.UP.cross(back)*.85 + Vector3.UP*(3.4+shake*sin(shake*108))
 	camera.look_at(hero.position-back*2.5+Vector3.UP*1.38)
 
+func tell(message:String):
+	notice = message
+	timer = 3.5
+
+func near(x:float,z:float) -> bool:
+	return hero.position.distance_to(Vector3(x,0,z))<3.2
+
+func interact():
+	if fighting: return
+	if near(0,11) and not candle:
+		candle = true
+		tell("Vela de Luto • Ilumine a fenda a leste")
+		sound(628)
+	elif near(-12,20):
+		curse = not curse
+		tell("Dívida • inimigo +15% veloz, almas em dobro" if curse else "O sino se cala")
+		sound(142)
+	elif near(0,30):
+		life = 100
+		bottles = 3
+		tell("A brasa restaurou sua vida e poções")
+		sound(350)
+	elif near(28,17) and light>0 and not relic:
+		relic = true
+		tell("Anel da vigília • +10 de dano pesado")
+		sound(770)
+
+func abyss(p:Vector3) -> bool:
+	return p.x>=15 and p.x<=23 and p.z>=12 and p.z<=22
+
+func explore(step:Vector3):
+	var p := (hero.position+step).clamp(Vector3(-39,0,-39),Vector3(39,0,39))
+	for ob in vale.obstacles:
+		var center := Vector3(ob.x,0,ob.z)
+		if p.distance_to(center)<ob.y+.32:
+			p = center + center.direction_to(p)*(ob.y+.32)
+	if abyss(p) and (light<=0 or p.z<15 or p.z>19):
+		return
+	hero.position = p
+	if not won and p.length()<8.8:
+		fighting = true
+		timer = 0
+		cooldown = .6
+		wind = -1
+
+func update_world(dt:float):
+	timer -= dt
+	light = maxf(0,light-dt)
+	if light==0 and abyss(hero.position):
+		hero.position.x = 14.6 if hero.position.x<19 else 23.4
+	vale.reveal(light>0)
+	var hint := "Catedral ao norte • Arraste a tela para girar"
+	if candle: hint = "Sino a oeste • Fenda a leste • Brasa ao sul"
+	if relic: hint = "Procure três memórias azuis entre as ruínas" if memories.values().any(func(orb): return orb.visible) else "As três memórias foram reunidas"
+	if fighting: hint = "Apare no último instante • Use Pesado para liberar o Eco"
+	if not fighting:
+		for point in memories:
+			var orb = memories[point]
+			if orb.visible and hero.position.distance_to(point)<2:
+				orb.hide()
+				souls += 50*(2 if curse else 1)
+				tell("Memória • "+("Eu toquei o sino." if point.x>0 else "O Guardião era meu irmão." if point.z>0 else "Nossos nomes ainda estão no bronze."))
+				sound(525)
+	for point in markers:
+		var m = markers[point]
+		m.visible = not fighting and point.distance_to(hero.position)<27 and camera.position.distance_to(m.position)>7 and not camera.is_position_behind(m.position)
+		if point.z==11: m.text = "Catedral" if candle else "Vela de Luto"
+		if point.z==20: m.text = "Sino"
+		if point.z==30: m.text = "Brasa"
+		if point.z==17: m.text = "Relicário" if light>0 and not relic else ""
+	hud.context = ""
+	if not fighting:
+		if near(0,11) and not candle: hud.context = "Pegar vela"
+		if near(-12,20):
+			hud.context = "Silenciar" if curse else "Tocar sino"
+			hint = "Dívida do Sino • 2× almas, inimigo 15% mais rápido"
+		if near(0,30): hud.context = "Descansar"
+		if near(28,17) and light>0 and not relic: hud.context = "Abrir"
+		if near(14,17): hint = "Acenda a vela • Uma poção por 20 segundos de visão"
+	hud.hint = notice if timer>0 else hint
+	hud.can_light = candle and not fighting and light<=0
+	hud.fighting = fighting
+	hud.info = "%d almas"%souls + (" • Dívida" if curse else "") + (" • Eco" if echo else "") + (" • Vela %ds"%ceili(light) if light>0 else "") + (" • Anel" if relic else "")
 func movement() -> Vector3:
 	return (camera.basis.x*hud.movement.x + camera.basis.z.slide(Vector3.UP).normalized()*hud.movement.y).limit_length()
 
 func command(kind:String):
-	if kind == "start":
-		reset()
+	if kind=="start":
+		if not won: reset()
 		active = true
 		return
-	if not active or roll>0 or heal>0:
-		return
-	if kind == "dodge" and energy>=24 and attack<0.23:
+	if not active or roll>0 or heal>0 or parry>0: return
+	if kind=="dodge" and energy>=24 and attack<.23:
 		roll = .44
 		energy -= 24
 		direction = movement().normalized()
-		if direction.is_zero_approx():
-			direction = enemy.position.direction_to(hero.position)
-	elif kind == "attack" and attack<=0 and energy>=18:
-		energy -= 18
-		attack = .5
-	elif kind == "heal" and life<100 and bottles>0 and attack<=0:
-		bottles -= 1
-		heal = .75
+		if direction.is_zero_approx(): direction = hero.basis.z
+	elif attack<=0:
+		match kind:
+			"interact": interact()
+			"candle":
+				if candle and not fighting and light<=0 and bottles>0:
+					bottles -= 1
+					light = 20
+					sound(840)
+					tell("A ponte desperta • Procure o relicário a leste")
+				elif bottles==0: tell("Sem poções • Retorne à brasa ao sul")
+			"attack","heavy":
+				heavy = kind=="heavy"
+				var cost := 32 if heavy else 18
+				if energy>=cost:
+					attack = .86 if heavy else .5
+					energy -= cost
+			"parry":
+				if energy>=14 and parry<-.4:
+					energy -= 14
+					parry = .24
+			"heal":
+				if life<100 and bottles>0:
+					bottles -= 1
+					heal = .75
 
 func _physics_process(dt:float):
 	if not active:
 		hero.pose(0,-1,-1,false)
+		hero.effects(false,false,false)
 		enemy.pose(0,-1,-1,false)
 		return
-	var rage := guard<=120
 	var motion := movement()
-	var forward := hero.position.direction_to(enemy.position)
-	var walking := false
 	shake = maxf(0,shake-dt)
 	roll -= dt
 	attack -= dt
 	heal -= dt
-	cooldown -= dt
-	if heal<=0 and heal+dt>0:
-		life = minf(100,life+48)
+	parry -= dt
+	if heal<=0 and heal+dt>0: life = minf(100,life+48)
+	var step := motion*dt*(1.3 if heal>0 or attack>0 else 4.6 if fighting else 6.5)
 	if roll>0:
-		hero.position += direction*dt*7.5
+		step = direction*dt*7.5
 		hero.look_at(hero.position+direction)
-	else:
-		hero.look_at(enemy.position)
-		hero.position += motion*dt*(1.3 if heal>0 or attack>0 else 4.6)
-		if attack<=0:
-			energy = minf(100,energy+dt*30)
-	hero.position = hero.position.limit_length(9.45)
+	elif fighting: hero.look_at(enemy.position)
+	elif motion.length()>.01: hero.look_at(hero.position+motion)
+	if attack<=0 and roll<=0 and parry<=0: energy = minf(100,energy+dt*30)
+	if fighting: hero.position = (hero.position+step).limit_length(9.45)
+	else: explore(step)
+	update_world(dt)
+	hero.pose(motion.length(),1-attack/(.86 if heavy else .5) if attack>0 else -1,1-roll/.44 if roll>0 else -1,false)
+	hero.effects(echo,parry>0,heavy and attack>0)
+	var warning := ""
+	if fighting: warning = combat(dt)
+	else: enemy.pose(0,-1,-1,false)
+	flash.position = (enemy.position if wind>0 and heal<=0 else hero.position) + Vector3.UP*1.65
+	flash.light_color = Color("8fffc5") if heal>0 else Color("ff4422") if wind>0 or shake>.1 else Color("99edff")
+	flash.light_energy = 4 if heal>0 else maxf(shake*40,3*(1-wind/duration) if wind>0 else 1 if light>0 else 0)
+	follow()
+	hud.stats(life/100,energy/100,guard/240,bottles,warning)
+
+func combat(dt:float) -> String:
+	var rage := guard<=120
+	var speed := 1.15 if curse else 1.0
+	var walking := false
+	var forward := hero.position.direction_to(enemy.position)
 	var dist := hero.position.distance_to(enemy.position)
-	if dist<1.45:
-		hero.position = (enemy.position-forward*1.45).limit_length(9.45)
-	if attack<=.25 and attack+dt>.25 and dist<3.05:
-		guard -= 20
+	if dist<1.45: hero.position = (enemy.position-forward*1.45).limit_length(9.45)
+	var impact := .37 if heavy else .25
+	if attack<=impact and attack+dt>impact and dist<3.05:
+		guard -= (42+(10 if relic else 0)+(38 if echo else 0)) if heavy else 20
+		if heavy: echo = false
 		shake = .08
+	cooldown -= dt*speed
 	if wind>0:
-		wind -= dt
+		wind -= dt*speed
 		if wind<=0:
 			cooldown = .97 if rage else 1.4
 			if dist<3.65 and roll<=0 and guard>0:
-				life -= 39 if rage else 32
-				shake = .22
-				hero.position = (hero.position-forward*.8).limit_length(9.45)
+				if parry>0:
+					echo = true
+					sound(940)
+					tell("Eco de Ferro • Ataque pesado carregado")
+				else:
+					life -= 39 if rage else 32
+					shake = .22
+					hero.position = (hero.position-forward*.8).limit_length(9.45)
 	elif cooldown<=0 and dist<3:
 		duration = .72 if rage else 1.02
 		wind = duration
-	elif cooldown<.5 and dist>2:
-		walking = true
-		enemy.position = (enemy.position-forward*dt*(3.6 if rage else 2.55)).limit_length(8)
+		sound(105 if rage else 80)
+	else:
+		wind -= dt*speed
+		if cooldown<.5 and dist>2:
+			walking = true
+			enemy.position = (enemy.position-forward*dt*speed*(3.6 if rage else 2.55)).limit_length(8)
 	enemy.look_at(hero.position)
 	ring.visible = wind>0
 	ring.position = enemy.position + Vector3.UP*.09
-	var warning := "FÚRIA" if rage else ""
-	if heal>0:
-		warning = "Curando…"
-	if wind>0:
-		warning = "ESQUIVE!" if wind<.4 else "Golpe do eclipse"
-	hero.pose(motion.length(),1-attack/.5 if attack>0 else -1,1-roll/.44 if roll>0 else -1,false)
 	var swing := .5*(1-wind/duration) if wind>0 else clampf(.5+(-wind)*1.6,0,1)
 	enemy.pose(float(walking),swing if wind>0 or cooldown>.55 else -1,-1,rage)
-	if wind<=0:
-		wind -= dt
-	flash.position = (enemy.position if wind>0 and heal<=0 else hero.position) + Vector3.UP*1.65 + forward*.65
-	flash.light_color = Color("8fffc5") if heal>0 else Color("ff4422") if wind>0 or shake>.1 else Color("ffcf83")
-	flash.light_energy = 4 if heal>0 else maxf(shake*40,3*(1-wind/duration) if wind>0 else 0)
-	follow()
-	hud.stats(life/100,energy/100,guard/240,bottles,warning)
 	if life<=0 or guard<=0:
 		active = false
 		ring.hide()
+		if guard<=0:
+			won = true
+			souls += 200 if curse else 100
+			enemy.hide()
+			fighting = false
+			wind = -1
+			yaw = camera.rotation.y
+			tell("O Guardião descansa • %d almas"%souls)
 		hud.menu("Você caiu" if life<=0 else "Voto cumprido")
+	if wind>0: return "APARE!" if wind/speed<.24 else "Golpe do eclipse"
+	return "FÚRIA" if rage else ""

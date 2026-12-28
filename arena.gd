@@ -97,12 +97,13 @@ func bay(index: int):
 			quad(prev,v,v+edge,prev+edge,ROCK if i%2 else STONE)
 			quad(prev,v,v+Vector3.BACK*0.31,prev+Vector3.BACK*0.31,EDGE)
 			prev = v
-	if index%2==1 and not ruined:
+	if index%2==1 and index!=7 and not ruined:
 		for s in [-1.0,1.0]:
 			quad(Vector3(0,7,0),Vector3(0.81*s,7,0),Vector3(0.81*s,2.3,0),Vector3(0,1.4,0.12),CLOTH)
 			tri(Vector3(0,5.7,0.16),Vector3(0.32*s,4.6,0.16),Vector3(0,2.8,0.16),GOLD)
 	for i in 18:
 		var x := rng.randf_range(-2.6,2.6)
+		if index==7 and absf(x)<1.6: x=2.1
 		course(Vector3(x,-0.15,rng.randf_range(-0.8,0.7)),rng.randf_range(0.3,0.72),0.14,rng.randf_range(0.3,0.95),ROCK,5)
 	var bowl := base+Vector3(0,0,1.12)
 	course(bowl,0.24,0.16,1.12,DARK)
@@ -168,7 +169,7 @@ func _ready():
 	for i in 14:
 		bay(i)
 	for i in 110:
-		var p := radial(rng.randf_range(28,56),rng.randf()*TAU,-13)
+		var p := radial(rng.randf_range(60,78),rng.randf()*TAU,-13)
 		var h := rng.randf_range(9,20)
 		course(p,2.6,1.3,h,DARK,6)
 		course(p+UP*h,1.36,0,rng.randf_range(2,7),DARK,6)

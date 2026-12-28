@@ -13,6 +13,11 @@ var _arm: Node3D
 var _off: Node3D
 var _legs: Array[Node3D] = []
 var _crown: Node3D
+var _edge: Node3D
+var _seal: Node3D
+var _guard := 0.0
+var _weight := 0.0
+var _attack_phase := -1.0
 
 const INK = "101322"
 const DARK = "242738"
@@ -146,6 +151,24 @@ func setup(boss: bool):
 	_plate(blade,LIGHT,0,.25,0,1.09,w,w*.7,.42,4)
 	_plate(blade,LIGHT,0,1.34,0,.25,w*.7,0,.42,4)
 	_plate(blade_light,FIRE,0,.275,0,.985,w*.21,0,2.24,4)
+	if not boss:
+		_edge = _bone(blade,Vector3.ZERO)
+		_edge.visible = false
+		# Close-fitting cutting edges with six floating shards of frost.
+		for sign_x in [-1.0,1.0]:
+			_plate(_edge,FIRE,sign_x*w,.254,0,1.087,.015,.012,1.4,4,-sign_x*w*.30)
+			_plate(_edge,FIRE,sign_x*w*.70,1.341,0,.264,.012,0,1.4,4,-sign_x*w*.70)
+			for k in 3:
+				var y := .45 + .31*k
+				_plate(_edge,FIRE,sign_x*.146,y,0,.05,0,.017,1,4)
+				_plate(_edge,FIRE,sign_x*.146,y+.05,0,.09,.017,0,1,4)
+		_seal = _bone(_off,Vector3(.23,-.44,-.11))
+		_seal.visible = false
+		for k in 32:
+			var a := k*TAU/32
+			var u := Vector3(0,sin(a),cos(a))
+			var v := Vector3(0,cos(a),-sin(a))
+			_tri(_seal,FIRE,u*.44-v*.045,u*.44+v*.045,u*(.63 if k%4==0 else .48))
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
@@ -156,17 +179,28 @@ func setup(boss: bool):
 	_glow.emission_enabled = true
 	_glow.emission = Color("ff490d" if boss else "43dfff")
 	_glow.emission_energy_multiplier = 2
+	var ice := StandardMaterial3D.new()
+	ice.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ice.albedo_color = Color("43eeff")
+	ice.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var gold := ice.duplicate() as StandardMaterial3D
+	gold.albedo_color = Color("ffe079")
 	for node in _surfaces:
 		var surface: SurfaceTool = _surfaces[node]
 		surface.generate_normals()
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = surface.commit()
 		mesh.material_override = _glow if node == glow or node == blade_light else mat
+		if node == _edge:
+			mesh.material_override = ice
+		elif node == _seal:
+			mesh.material_override = gold
 		node.add_child(mesh)
 	_surfaces.clear()
 	pose(0,-1,-1,false)
 
 func pose(speed: float, attack: float, roll: float, rage: bool):
+	_attack_phase = attack
 	var dt := get_process_delta_time()
 	_clock += dt
 	_step += dt*speed*(6 if _boss else 10)
@@ -187,3 +221,27 @@ func pose(speed: float, attack: float, roll: float, rage: bool):
 	_arm.rotation.y = swing*(1.29-2.62*smoothstep(.36,.79,attack))
 	_crown.rotation.z = _clock*(.21 if rage else .065)
 	_glow.emission_energy_multiplier = 4+sin(_clock*9) if rage else 2.0
+
+func effects(echo: bool, parrying: bool, heavy: bool):
+	if _boss:
+		return
+	var dt := get_process_delta_time()
+	_edge.visible = echo
+	if echo:
+		_edge.scale.x = 1.04+.04*sin(_clock*11)
+		_glow.emission_energy_multiplier = 4.5+sin(_clock*11)
+	_guard = move_toward(_guard,float(parrying),dt*(17 if parrying else 7))
+	_off.rotation.x = lerpf(_off.rotation.x,1.52,_guard)
+	_off.rotation.y = 1.04*_guard
+	_seal.visible = parrying
+	if parrying:
+		_seal.rotation.x = _clock*3
+		_seal.scale = Vector3.ONE*(.8+.3*_guard)
+	_weight = move_toward(_weight,float(heavy),dt*8)
+	# Brace during wind-up, then drive the blade down past the target.
+	var release := smoothstep(.36,.74,_attack_phase)
+	_body.position.y -= .10*_weight
+	_body.rotation.x += (.15-.49*release)*_weight
+	_arm.rotation.x += (.67-1.18*release)*_weight
+	_arm.rotation.z -= .36*_weight
+	_cloak.rotation.x -= .25*_weight
