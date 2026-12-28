@@ -7,6 +7,7 @@ var context := ""
 var info := ""
 var hint := ""
 var fighting := false
+var boss_name := "Guardião do Eclipse"
 var can_light := false
 var heading := 0.0
 var objective := Vector2.ZERO
@@ -234,7 +235,7 @@ func _draw() -> void:
 	_bar(Vector2(67,78),245,11,_energy,Color("458968"))
 	var mid := size.x / 2
 	if fighting:
-		_text("Guardião do Eclipse",Vector2(mid,49),23)
+		_fit(boss_name,Vector2(mid,49),398,23,IVORY)
 		_bar(Vector2(mid-202,68),404,13,_boss,Color("ae2838"))
 	else:
 		_compass(mid)

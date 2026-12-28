@@ -1,6 +1,6 @@
 # Voto de Cinzas
  
-[Baixar APK Android 0.5](https://github.com/miguellealpereira/voto-de-cinzas/raw/refs/heads/main/android/Voto-de-Cinzas.apk) · [Versão 0.4](https://github.com/miguellealpereira/voto-de-cinzas/raw/55f2419/android/Voto-de-Cinzas.apk) · [Versão 0.3](https://github.com/miguellealpereira/voto-de-cinzas/raw/3c443c1/android/Voto-de-Cinzas.apk) · [Versão 0.2](https://github.com/miguellealpereira/voto-de-cinzas/raw/b1440a5/android/Voto-de-Cinzas.apk) · [Versão 0.1](https://github.com/miguellealpereira/voto-de-cinzas/raw/1d06832/android/Voto-de-Cinzas.apk)
+[Baixar APK Android 0.6](https://github.com/miguellealpereira/voto-de-cinzas/raw/refs/heads/main/android/Voto-de-Cinzas.apk) · [Versão 0.5](https://github.com/miguellealpereira/voto-de-cinzas/raw/87fd637/android/Voto-de-Cinzas.apk) · [Versão 0.4](https://github.com/miguellealpereira/voto-de-cinzas/raw/55f2419/android/Voto-de-Cinzas.apk) · [Versão 0.3](https://github.com/miguellealpereira/voto-de-cinzas/raw/3c443c1/android/Voto-de-Cinzas.apk) · [Versão 0.2](https://github.com/miguellealpereira/voto-de-cinzas/raw/b1440a5/android/Voto-de-Cinzas.apk) · [Versão 0.1](https://github.com/miguellealpereira/voto-de-cinzas/raw/1d06832/android/Voto-de-Cinzas.apk)
 
 A cada atualização do jogo, publique o código e o APK assinado juntos no GitHub. Mantenha o caminho android/Voto-de-Cinzas.apk, atualize os links e confira o arquivo publicado. Guarde as chaves de assinatura fora do repositório.
 
@@ -15,6 +15,30 @@ Os modelos editáveis em models são cópias estáticas em GLB. As malhas e anim
 Para Android, instale os modelos de exportação oficiais da versão da Godot e configure o SDK Android e Java no editor. O preset Android gera um APK sem assinatura. Assine com apksigner usando sua própria chave antes da instalação. Não inclua chaves no Git.
 
 Engine Godot sob licença MIT. https://godotengine.org/license/
+
+## As nove crônicas • 0.6
+
+Abra **Mapa → Crônicas**, selecione uma região e toque em **Marcar**. Comece pela Vila da Nascente a oeste de Véspera. O caminho indicado é em linha reta. Na praça ou gruta, derrote a criatura e use **Investigar** no centro. No pátio do castelo, use **Desafiar**. É possível seguir qualquer ordem e reler histórias no mapa.
+
+Os 27 locais são espaços compactos ao ar livre ou sob abóbadas de pedra. Compartilham estruturas de geração e detalhes próprios a cada região. O controle da câmera trava no chefe durante o desafio. Se cair, o combate recomeça na próxima tentativa e as almas podem ser recuperadas no local. Capítulos concluídos ficam salvos e seus inimigos não reaparecem ao descansar.
+
+Cada relato de cidade ou caverna rende 40 almas além do combate. Cada chefe regional concede 160. A Dívida dobra esses valores. Concluir os três capítulos da mesma região dá +2 de dano permanente, até +18 pelas nove regiões.
+
+| Região | Chefe | Ataque | Preparo inicial |
+|---|---|---|---|
+| Coroa de Neve | Runa | Presa glacial | 0,74 s |
+| Picos do Exílio | Ástrio | Mergulho real | 0,97 s |
+| Vidro Celeste | Íria | Teia de quartzo | 1,22 s |
+| Mata dos Mortos | Veral | Raízes antigas | 1,12 s |
+| Véspera | Sira | Espiral verde | 0,92 s |
+| Dunas de Ossos | Escorpião de Sal | Ferrão solar | 0,86 s |
+| Charco das Vozes | Brol | Poça de fel | 1,34 s |
+| Campos de Cinza | Nero | Chuva de penas | 0,93 s |
+| Boca de Fogo | Ordem | Hálito de lava | 1,23 s |
+
+O impacto ocorre no fim do aviso, seguido por 1,2 s de recuperação na primeira fase. Com metade da vida, o chefe passa de três para seis zonas de perigo. O preparo dura 82% do valor base antes de aplicar o aumento de 11% na velocidade da segunda fase. A Dívida também multiplica a velocidade por 1,15.
+
+Os testes em `godot --headless --script tests/chronicles.gd` simulam o combate nos 27 locais e verificam o salvamento. O teste posiciona o personagem em cada destino. Os GLB em `models/creatures` são poses estáticas exportadas por `tools/export_creatures.gd`. As animações são calculadas em `beast.gd`.
 
 ## Atlas de Véspera • 0.5
 

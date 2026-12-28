@@ -72,6 +72,15 @@ var slope := 0.0
 var last_scan := Vector2.INF
 var arena := preload("res://arena.gd").new()
 
+var locations := []
+var records := {}
+var mission := -1
+var current := -1
+var duel = null
+var region_count := 0
+const Beast = preload("res://beast.gd")
+const Domain = preload("res://domain.gd")
+
 func _ready():
 	add_child(fx)
 	add_child(camera)
@@ -101,18 +110,26 @@ func _ready():
 	for z in [-3200,0,3200]:
 		for x in [-3200,0,3200]:
 			sites.append(Vector2(x,z) if x!=0 or z!=0 else Vector2(0,30))
+	# Cities, caves and castles are placed at level road junctions.
+	for r in 9:
+		var origin:Vector2 = sites[r] if r!=4 else Vector2.ZERO
+		var axis := Vector2(-200,0).rotated((r%4)*PI/2).round()
+		var side := Vector2(-axis.y,axis.x)
+		locations.append_array([origin+axis,origin-axis-side,origin+side*2])
+	atlas.locations = locations
+	atlas.quest.connect(track_chapter)
 	atlas.names = regions
 	atlas.sites = sites
 	atlas.allowed = false
 	layer.add_child(atlas)
 	atlas.travel.connect(travel)
-	atlas.waypoint.connect(func(index): route = index)
+	atlas.waypoint.connect(track_site)
 	camera.far = 270
 	hud.action.connect(command)
 	reset()
 
 	hud.turn.connect(func(delta): 
-		if active and not fighting: yaw -= delta*.005)
+		if active and not fighting and duel==null: yaw -= delta*.005)
 	for point in [Vector3(-23,0,-18),Vector3(21,0,-24),Vector3(-28,0,8)]:
 		var orb := MeshInstance3D.new()
 		var mesh := SphereMesh.new()
@@ -149,6 +166,8 @@ func _ready():
 	grave.hide()
 	load_progress()
 	atlas.visited = visited
+	atlas.records = records
+	refresh_count()
 	terrain.stream(hero.position)
 	update_world(0)
 
@@ -167,6 +186,8 @@ func sound(freq:float):
 	audio.play()
 
 func reset():
+	duel = null
+	current = -1
 	life = 100
 	energy = 100
 	guard = 240
@@ -202,13 +223,13 @@ func reset():
 
 func follow():
 	var dt := get_physics_process_delta_time()
-	var offset := hero.position-enemy.position
-	var goal := atan2(offset.x,offset.z) if fighting else yaw
+	var offset:Vector3 = hero.position-(duel.position if duel!=null else enemy.position)
+	var goal := atan2(offset.x,offset.z) if fighting or duel!=null else yaw
 	camera_yaw = lerp_angle(camera_yaw,goal,1-exp(-dt*14))
 	var back := Vector3.BACK.rotated(Vector3.UP,camera_yaw)
 	var right := Vector3.UP.cross(back)
-	var orbit := 4.65 if fighting else 3.92
-	var height := 3.38 if fighting else 2.38 + sprint*.65
+	var orbit := 4.65 if fighting or duel!=null else 3.92
+	var height := 3.38 if fighting or duel!=null else 2.38 + sprint*.65
 	camera.fov = 71.0+running*3.0 if not fighting else 74.0
 	camera.position = hero.position + back*orbit + right*.82 - velocity*.045
 	camera.position.y += height + shake*.42*sin(shake*108)
@@ -231,7 +252,10 @@ func near(x:float,z:float) -> bool:
 	return hero.position.distance_to(Vector3(x,0,z))<3.2
 
 func interact():
-	if fighting: return
+	if fighting or duel!=null: return
+	if current>=0 and in_center():
+		examine()
+		return
 	if site_index>=0:
 		attune(site_index)
 		return
@@ -291,6 +315,18 @@ func explore(step:Vector3):
 	if abyss(p) and (light<=0 or p.z<15 or p.z>19):
 		return
 	if p.length()>45: p = terrain.slide_around(p)
+	if current>=0:
+		var point:Vector2 = locations[current]
+		var base := Vector3(point.x,0,point.y)
+		if duel!=null:
+			p = base+(p-base).limit_length(9.6)
+			var other := Vector3(duel.position.x,0,duel.position.z)
+			if p.distance_to(other)<1.55:
+				p = other + (p-other).normalized()*1.55
+		for obstacle in ruins[point].mesh.solids:
+			var center := base+Vector3(obstacle.x,0,obstacle.z)
+			if p.distance_to(center)<obstacle.y+.3:
+				p = center+center.direction_to(p)*(obstacle.y+.3)
 	p.y = terrain.height(p.x,p.z)
 	hero.position = p
 	if not won and p.length()<8.8:
@@ -352,11 +388,22 @@ func update_world(dt:float):
 	elif closest!=Vector2.ZERO and not looted.has(closest): hud.context = "Recolher"
 	if hero.position.length()>60:
 		hint = regions[district]+" • Siga as estradas para correr"
+	if current>=0:
+		hint = atlas.TITLES[current]
+		if duel!=null: hint = ""
+		elif in_center():
+			if records.has(current): hud.context = "Ler crônica"
+			elif current%3==2: hud.context = "Desafiar"
+			elif ruins[locations[current]].foe.hp<=0: hud.context = "Investigar"
+			else:
+				hint = "Derrote a criatura que protege este lugar"
+				hint_time = 1
 	guide()
 	hint_time -= dt
 	hud.hint = notice if timer>0 else hint if hint_time>0 or not hud.context.is_empty() or near(14,17) else ""
-	hud.can_light = candle and not fighting and light<=0
-	hud.fighting = fighting
+	hud.can_light = candle and not fighting and duel==null and light<=0
+	hud.fighting = fighting or duel!=null
+	hud.boss_name = atlas.BOSSES[current/3] if duel!=null else "Guardião do Eclipse"
 	hud.info = "%d almas • +%d"%[souls,level] + (" • Dívida" if curse else "") + (" • Eco" if echo else "") + (" • Vela %ds"%ceili(light) if light>0 else "") + (" • Anel" if relic else "")
 func movement() -> Vector3:
 	return Vector3(hud.movement.x,0,hud.movement.y).rotated(Vector3.UP,camera_yaw).limit_length()
@@ -380,7 +427,7 @@ func command(kind:String):
 		match kind:
 			"interact": interact()
 			"candle":
-				if candle and not fighting and light<=0 and bottles>0:
+				if candle and not fighting and duel==null and light<=0 and bottles>0:
 					bottles -= 1
 					light = 20
 					sound(840)
@@ -402,7 +449,7 @@ func command(kind:String):
 					heal = .75
 
 func _physics_process(dt:float):
-	atlas.allowed = active and not fighting
+	atlas.allowed = active and not fighting and duel==null
 	if atlas.opened:
 		hud._clear_input()
 		hud.process_mode = Node.PROCESS_MODE_DISABLED
@@ -427,7 +474,7 @@ func _physics_process(dt:float):
 	var pace := 1.3 if heal>0 or attack>0 else 4.6 if fighting else 6.5
 	var pos := hero.position
 	var road := minf(absf(wrapf(pos.x,-100,100)),absf(wrapf(pos.z,-100,100)))<4.5
-	var rushing := pos.length()>64 and motion.length()>.87 and pace>6 and roll<=0 and parry<=0
+	var rushing := duel==null and current<0 and pos.length()>64 and motion.length()>.87 and pace>6 and roll<=0 and parry<=0
 	sprint = move_toward(sprint,1.0 if rushing else 0.0,dt*1.4)
 	if rushing: pace += sprint*(13 if road else 4)
 	velocity = velocity.move_toward(motion*pace,dt*(85 if velocity.length()>8 else 42 if motion.is_zero_approx() else 38))
@@ -438,6 +485,7 @@ func _physics_process(dt:float):
 		velocity = Vector3.ZERO
 		hero.look_at(hero.position+direction)
 	elif fighting: face(enemy.position-hero.position,dt)
+	elif duel!=null: face(duel.position-hero.position,dt)
 	elif motion.length()>.01 and attack<=0: face(motion,dt)
 	if attack<=0 and roll<=0 and parry<=0: energy = minf(100,energy+dt*30)
 	if fighting: hero.position = (hero.position+step).limit_length(9.45)
@@ -450,6 +498,8 @@ func _physics_process(dt:float):
 	else:
 		enemy.pose(0,-1,-1,false)
 		patrol(dt)
+		if duel!=null and duel.warning>0:
+			warning = "APARE!" if duel.warning<=.24*(1.11 if duel.phase==2 else 1.0)*(1.15 if curse else 1.0) else duel.attack_name
 	if life<old_life:
 		hero.hurt = 1
 		fx.play("hit")
@@ -458,7 +508,7 @@ func _physics_process(dt:float):
 	flash.light_color = Color("8fffc5") if heal>0 else Color("ff4422") if wind>0 or shake>.1 else Color("99edff")
 	flash.light_energy = 4 if heal>0 else maxf(shake*40,3*(1-wind/duration) if wind>0 else 1 if light>0 else 0)
 	follow()
-	hud.stats(life/100,energy/100,guard/240,bottles,warning)
+	hud.stats(life/100,energy/100,duel.hp/duel.maximum if duel!=null else guard/240,bottles,warning)
 
 func combat(dt:float) -> String:
 	var rage := guard<=120
@@ -520,13 +570,13 @@ func combat(dt:float) -> String:
 	return "FÚRIA" if rage else ""
 
 func damage() -> int:
-	return level*4 + ((42+(10 if relic else 0)+(38 if echo else 0)) if heavy else 20)
+	return level*4 + region_count*2 + ((42+(10 if relic else 0)+(38 if echo else 0)) if heavy else 20)
 
 func patrol(dt:float):
 	var target = null
 	var nearest := 3.1
 	for f in foes:
-		if f.hp<=0: continue
+		if f.hp<=0 or (f.has_meta("lord") and f!=duel): continue
 		var dist := hero.position.distance_to(f.position)
 		if dist<nearest:
 			nearest = dist
@@ -556,10 +606,15 @@ func patrol(dt:float):
 		shake = .08
 		if target.hp<=0:
 			target.hide()
+			if target==duel:
+				yaw = camera_yaw
+				duel = null
+				complete_chapter(current)
+				return
 			if target.has_meta("ruin"): defeated[target.get_meta("ruin")] = true
 			var reward := 70 if curse else 35
 			souls += reward
-			tell("+%d almas • Descanse na brasa para renovar o vale"%reward)
+			tell("Investigue o centro para revelar a crônica" if current>=0 and not records.has(current) else "+%d almas • Descanse na brasa para renovar o vale"%reward)
 			save_progress()
 			sound(380)
 
@@ -604,7 +659,11 @@ func guide():
 			elif dawn:
 				dest = Vector3(0,0,30)
 				name_label = "Brasa"
-	if route>=0 and not fighting:
+	if mission>=0 and not fighting:
+		var dest2:Vector2 = locations[mission]
+		dest = Vector3(dest2.x,0,dest2.y)
+		name_label = atlas.TITLES[mission]
+	elif route>=0 and not fighting:
 		var site:Vector2 = sites[route]
 		dest = Vector3(site.x,0,site.y)
 		name_label = regions[route]
@@ -630,6 +689,7 @@ func save_progress():
 	cfg.set_value("world","visited",visited)
 	cfg.set_value("world","checkpoint",checkpoint)
 	cfg.set_value("world","looted",looted)
+	cfg.set_value("world","records",records)
 	for point in memories:
 		cfg.set_value("memories",str(int(point.x)),memories[point].visible)
 	if cfg.save(save_path+".tmp")!=OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path+".tmp"),ProjectSettings.globalize_path(save_path))!=OK:
@@ -645,6 +705,7 @@ func load_progress():
 	visited = cfg.get_value("world","visited",[4])
 	checkpoint = cfg.get_value("world","checkpoint",4)
 	looted = cfg.get_value("world","looted",{})
+	records = cfg.get_value("world","records",{})
 	grave.position = cfg.get_value("vale","grave",Vector3.ZERO)
 	grave.text = "◆ %d almas"%lost
 	grave.visible = lost>0
@@ -656,7 +717,9 @@ var closest_road := Vector2.ZERO
 
 func reset_enemies():
 	defeated.clear()
-	for f in foes: f.revive()
+	for f in foes:
+		if f.has_meta("chapter") and records.has(f.get_meta("chapter")): continue
+		f.revive()
 
 func floor_point(point:Vector2) -> Vector3:
 	return Vector3(point.x,terrain.height(point.x,point.y),point.y)
@@ -673,6 +736,7 @@ func attune(index:int):
 	else:
 		tell("Santuário • Vida e poções restauradas")
 	checkpoint = index
+	mission = -1
 	route = -1
 	life = 100
 	bottles = 3
@@ -681,11 +745,12 @@ func attune(index:int):
 	save_progress()
 
 func travel(index:int):
-	if not active or fighting or index not in visited: return
-	if foes.any(func(f): return f.hp>0 and f.position.distance_to(hero.position)<9):
+	if not active or fighting or duel!=null or index not in visited: return
+	if foes.any(func(f): return not f.has_meta("lord") and f.hp>0 and f.position.distance_to(hero.position)<9):
 		tell("Afaste-se dos inimigos antes de viajar")
 		return
 	checkpoint = index
+	mission = -1
 	route = -1
 	hud._clear_input()
 	var boss_health := guard
@@ -713,16 +778,22 @@ func populate(point:Vector2):
 			if key.distance_to(point)>137 or ruins.has(key): continue
 			var major := sites.has(key)
 			var region:int = terrain.biome(key.x,key.y)
+			var chapter := locations.find(key)
+			if chapter>=0:
+				build_chapter(key,chapter)
+				continue
 			var mesh := preload("res://landmark.gd").new()
 			add_child(mesh)
 			mesh.position = floor_point(key)
 			mesh.setup(region,not major)
 			var foe = null
 			if not major:
-				foe = preload("res://foe.gd").new()
+				var wild := posmod(int(key.x/200)*3+int(key.y/200)*7,5)<2
+				foe = Beast.new() if wild else preload("res://foe.gd").new()
 				add_child(foe)
 				foe.position = floor_point(key+Vector2(0,4))
-				foe.setup((int(key.x/200)+int(key.y/200))%2==0)
+				if wild: foe.setup(region,false)
+				else: foe.setup((int(key.x/200)+int(key.y/200))%2==0)
 				foe.set_meta("ruin",key)
 				if defeated.has(key):
 					foe.hp = 0
@@ -734,7 +805,7 @@ func overworld():
 	var p := hero.position
 	var point := Vector2(p.x,p.z)
 	atlas.player = point
-	atlas.allowed = active and not fighting
+	atlas.allowed = active and not fighting and duel==null
 	terrain.stream(p)
 	var region:int = terrain.biome(p.x,p.z)
 	var env := get_viewport().world_3d.environment
@@ -754,12 +825,19 @@ func overworld():
 		arena.visible = point.length()<165
 	closest = Vector2.ZERO
 	site_index = -1
+	var previous := current
+	current = -1
 	var best := INF
 	for key in ruins:
 		var dist := point.distance_to(key)
 		if dist<best and not looted.has(key):
 			best = dist
 			closest_road = key
+		if dist<24 and ruins[key].has("chapter"):
+			current = ruins[key].chapter
+			if previous!=current:
+				tell(atlas.TITLES[current])
+			continue
 		if dist<4:
 			if sites.has(key): site_index = sites.find(key)
 			else: closest = key
@@ -771,3 +849,82 @@ func overworld():
 	if site_index>=0 and route==site_index and site_index in visited: route = -1
 	if maxf(absf(p.x),absf(p.z))>=4999 and timer<=0:
 		tell("Limite das terras conhecidas")
+
+func track_site(index:int):
+	mission = -1
+	route = index
+
+func track_chapter(index:int):
+	if index<0 or index>=locations.size(): return
+	route = -1
+	mission = index
+	tell("Destino • "+atlas.TITLES[index])
+
+func refresh_count():
+	region_count = 0
+	for r in 9:
+		if records.has(r*3) and records.has(r*3+1) and records.has(r*3+2):
+			region_count += 1
+
+func build_chapter(key:Vector2,index:int):
+	var biome := floori(index/3.0)
+	var kind := index%3
+	var place := Domain.new()
+	add_child(place)
+	place.position = floor_point(key)
+	place.setup(biome,kind)
+	var monster := Beast.new()
+	add_child(monster)
+	monster.position = place.position + Vector3.FORWARD*(4.8 if kind==2 else 1.8)
+	monster.setup(biome,kind==2)
+	monster.set_meta("ruin",key)
+	if kind==2: monster.set_meta("lord",index)
+	if defeated.has(key) or records.has(index):
+		monster.hp = 0
+		monster.hide()
+	monster.set_meta("chapter",index)
+	foes.append(monster)
+	ruins[key] = {"mesh":place,"foe":monster,"chapter":index}
+
+func in_center() -> bool:
+	return current>=0 and Vector2(hero.position.x,hero.position.z).distance_to(locations[current])<4.8
+
+func examine():
+	if records.has(current):
+		atlas.read_chapter(current)
+		return
+	var beast = ruins[locations[current]].foe
+	if current%3==2:
+		duel = beast
+		velocity = Vector3.ZERO
+		sprint = 0
+		timer = 0
+		duel.revive()
+		if hero.position.distance_to(duel.position)<2: hero.position = duel.position+Vector3.BACK*2.4
+		camera_yaw = atan2(hero.position.x-duel.position.x,hero.position.z-duel.position.z)
+		atlas.allowed = false
+		sound(128)
+	elif beast.hp<=0:
+		complete_chapter(current)
+	else:
+		tell("Derrote a criatura para investigar")
+
+func complete_chapter(index:int):
+	if records.has(index): return
+	records[index] = true
+	var reward := (160 if index%3==2 else 40)*(2 if curse else 1)
+	souls += reward
+	var previous := region_count
+	refresh_count()
+	if mission==index: mission = -1
+	var message := "Crônica • +%d almas"%reward
+	if previous<region_count:
+		message = "Crônica completa • +2 de dano permanente"
+		life = 100
+		bottles = 3
+	if records.size()==27: message = "As nove crônicas • +18 de dano total"
+	tell(message)
+	sound(710)
+	save_progress()
+	atlas.allowed = true
+	atlas.read_chapter(index)
