@@ -52,12 +52,33 @@ var camera_yaw := 0.0
 var running := 0.0
 var hint_time := 5.0
 
+var terrain := preload("res://terrain.gd").new()
+var atlas := preload("res://atlas.gd").new()
+var regions := ["Coroa de Neve","Picos do Exílio","Vidro Celeste","Mata dos Mortos","Véspera","Dunas de Ossos","Charco das Vozes","Campos de Cinza","Boca de Fogo"]
+var sites := []
+var visited := [4]
+var route := -1
+var checkpoint := 4
+var district := 4
+const MISTS := ["8798aa","465367","594b77","2b5045","355565","af784a","30594d","594d54","802f24"]
+var ruins := {}
+var looted := {}
+var defeated := {}
+var closest := Vector2.ZERO
+var site_index := -1
+var started := false
+var sprint := 0.0
+var slope := 0.0
+var last_scan := Vector2.INF
+var arena := preload("res://arena.gd").new()
+
 func _ready():
 	add_child(fx)
 	add_child(camera)
 	add_child(vale)
 	add_child(audio)
-	add_child(preload("res://arena.gd").new())
+	add_child(arena)
+	add_child(terrain)
 	for actor in [hero,enemy]:
 		add_child(actor)
 		actor.setup(actor == enemy)
@@ -77,6 +98,16 @@ func _ready():
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
+	for z in [-3200,0,3200]:
+		for x in [-3200,0,3200]:
+			sites.append(Vector2(x,z) if x!=0 or z!=0 else Vector2(0,30))
+	atlas.names = regions
+	atlas.sites = sites
+	atlas.allowed = false
+	layer.add_child(atlas)
+	atlas.travel.connect(travel)
+	atlas.waypoint.connect(func(index): route = index)
+	camera.far = 270
 	hud.action.connect(command)
 	reset()
 
@@ -117,6 +148,8 @@ func _ready():
 	grave.pixel_size = .009
 	grave.hide()
 	load_progress()
+	atlas.visited = visited
+	terrain.stream(hero.position)
 	update_world(0)
 
 func sound(freq:float):
@@ -157,11 +190,14 @@ func reset():
 	velocity = Vector3.ZERO
 	running = 0
 	hint_time = 5
-	for f in foes: f.revive()
-	hero.position = Vector3(0,0,26)
+	sprint = 0
+	slope = 0
+	reset_enemies()
+	hero.position = spawn_at(checkpoint)
+	terrain.stream(hero.position)
 	enemy.position = Vector3(0,0,-3)
-	hero.look_at(enemy.position)
-	enemy.look_at(hero.position)
+	hero.rotation = Vector3.ZERO
+	enemy.rotation.y = PI
 	follow()
 
 func follow():
@@ -172,11 +208,16 @@ func follow():
 	var back := Vector3.BACK.rotated(Vector3.UP,camera_yaw)
 	var right := Vector3.UP.cross(back)
 	var orbit := 4.65 if fighting else 3.92
-	var height := 3.38 if fighting else 2.38
+	var height := 3.38 if fighting else 2.38 + sprint*.65
 	camera.fov = 71.0+running*3.0 if not fighting else 74.0
 	camera.position = hero.position + back*orbit + right*.82 - velocity*.045
 	camera.position.y += height + shake*.42*sin(shake*108)
-	camera.look_at(hero.position-back*2.5+Vector3.UP*(1.38 if fighting else 1.5)+right*.20)
+	if hero.position.length()>50:
+		camera.position.y = maxf(camera.position.y,terrain.height(camera.position.x,camera.position.z)+1.45)
+	var ahead := hero.position-back*7
+	var rise := terrain.height(ahead.x,ahead.z)-hero.position.y
+	slope = lerpf(slope,clampf(rise*.37,-.64,1.35),1-exp(-dt*6))
+	camera.look_at(hero.position-back*2.5+Vector3.UP*(1.38 if fighting else 1.5+slope)+right*.20)
 
 func face(direction_to_face:Vector3,dt:float):
 	if direction_to_face.length_squared()>.0001:
@@ -191,6 +232,17 @@ func near(x:float,z:float) -> bool:
 
 func interact():
 	if fighting: return
+	if site_index>=0:
+		attune(site_index)
+		return
+	if closest!=Vector2.ZERO and not looted.has(closest):
+		looted[closest] = true
+		var reward := 30 if curse else 15
+		souls += reward
+		sound(660)
+		tell("Fragmento de "+regions[district]+" • +%d almas"%reward)
+		save_progress()
+		return
 	if near(0,11) and not candle:
 		candle = true
 		tell("Vela de Luto • Ilumine a fenda a leste")
@@ -200,7 +252,8 @@ func interact():
 		tell("Dívida • inimigo +15% veloz, almas em dobro" if curse else "O sino se cala")
 		sound(142)
 	elif near(0,30):
-		for f in foes: f.revive()
+		checkpoint = 4
+		reset_enemies()
 		life = 100
 		bottles = 3
 		tell("A brasa restaurou sua vida e poções")
@@ -230,13 +283,15 @@ func abyss(p:Vector3) -> bool:
 	return p.x>=15 and p.x<=23 and p.z>=12 and p.z<=22
 
 func explore(step:Vector3):
-	var p := (hero.position+step).clamp(Vector3(-39,0,-39),Vector3(39,0,39))
-	for ob in vale.obstacles:
+	var p := (hero.position+step).clamp(Vector3(-5000,0,-5000),Vector3(5000,0,5000))
+	for ob in (vale.obstacles if p.length()<61 else []):
 		var center := Vector3(ob.x,0,ob.z)
 		if p.distance_to(center)<ob.y+.32:
 			p = center + center.direction_to(p)*(ob.y+.32)
 	if abyss(p) and (light<=0 or p.z<15 or p.z>19):
 		return
+	if p.length()>45: p = terrain.slide_around(p)
+	p.y = terrain.height(p.x,p.z)
 	hero.position = p
 	if not won and p.length()<8.8:
 		fighting = true
@@ -292,6 +347,11 @@ func update_world(dt:float):
 		grave.hide()
 		save_progress()
 		tell("Almas recuperadas")
+	overworld()
+	if site_index>=0: hud.context = "Descansar" if site_index in visited else "Acender farol"
+	elif closest!=Vector2.ZERO and not looted.has(closest): hud.context = "Recolher"
+	if hero.position.length()>60:
+		hint = regions[district]+" • Siga as estradas para correr"
 	guide()
 	hint_time -= dt
 	hud.hint = notice if timer>0 else hint if hint_time>0 or not hud.context.is_empty() or near(14,17) else ""
@@ -299,14 +359,17 @@ func update_world(dt:float):
 	hud.fighting = fighting
 	hud.info = "%d almas • +%d"%[souls,level] + (" • Dívida" if curse else "") + (" • Eco" if echo else "") + (" • Vela %ds"%ceili(light) if light>0 else "") + (" • Anel" if relic else "")
 func movement() -> Vector3:
-	return (camera.basis.x*hud.movement.x + camera.basis.z.slide(Vector3.UP).normalized()*hud.movement.y).limit_length()
+	return Vector3(hud.movement.x,0,hud.movement.y).rotated(Vector3.UP,camera_yaw).limit_length()
 
 func command(kind:String):
 	if kind=="start":
-		if not won or life<=0: reset()
+		if not won or life<=0 or not started: reset()
+		started = true
+		overworld()
 		active = true
+		atlas.allowed = not fighting
 		return
-	if not active or roll>0 or heal>0 or parry>0: return
+	if atlas.opened or not active or roll>0 or heal>0 or parry>0: return
 	if kind=="dodge" and energy>=24 and attack<.23:
 		fx.play("roll")
 		roll = .44
@@ -339,6 +402,15 @@ func command(kind:String):
 					heal = .75
 
 func _physics_process(dt:float):
+	atlas.allowed = active and not fighting
+	if atlas.opened:
+		hud._clear_input()
+		hud.process_mode = Node.PROCESS_MODE_DISABLED
+		hud.hide()
+		return
+	if not hud.visible:
+		hud.process_mode = Node.PROCESS_MODE_INHERIT
+		hud.show()
 	if not active:
 		hero.pose(0,-1,-1,false)
 		hero.effects(false,false,false)
@@ -353,7 +425,12 @@ func _physics_process(dt:float):
 	parry -= dt
 	if heal<=0 and heal+dt>0: life = minf(100,life+48)
 	var pace := 1.3 if heal>0 or attack>0 else 4.6 if fighting else 6.5
-	velocity = velocity.move_toward(motion*pace,dt*(42 if motion.is_zero_approx() else 38))
+	var pos := hero.position
+	var road := minf(absf(wrapf(pos.x,-100,100)),absf(wrapf(pos.z,-100,100)))<4.5
+	var rushing := pos.length()>64 and motion.length()>.87 and pace>6 and roll<=0 and parry<=0
+	sprint = move_toward(sprint,1.0 if rushing else 0.0,dt*1.4)
+	if rushing: pace += sprint*(13 if road else 4)
+	velocity = velocity.move_toward(motion*pace,dt*(85 if velocity.length()>8 else 42 if motion.is_zero_approx() else 38))
 	running = lerpf(running,velocity.length()/6.5,1-exp(-dt*6))
 	var step := velocity*dt
 	if roll>0:
@@ -454,7 +531,9 @@ func patrol(dt:float):
 		if dist<nearest:
 			nearest = dist
 			target = f
+		if dist>32: continue
 		var hit:int = f.tick(dt,hero.position,1.15 if curse else 1.0)
+		if f.has_meta("ruin"): f.position.y = terrain.height(f.position.x,f.position.z)
 		if hit>0 and roll<=0:
 			if parry>0:
 				echo = true
@@ -477,6 +556,7 @@ func patrol(dt:float):
 		shake = .08
 		if target.hp<=0:
 			target.hide()
+			if target.has_meta("ruin"): defeated[target.get_meta("ruin")] = true
 			var reward := 70 if curse else 35
 			souls += reward
 			tell("+%d almas • Descanse na brasa para renovar o vale"%reward)
@@ -524,6 +604,13 @@ func guide():
 			elif dawn:
 				dest = Vector3(0,0,30)
 				name_label = "Brasa"
+	if route>=0 and not fighting:
+		var site:Vector2 = sites[route]
+		dest = Vector3(site.x,0,site.y)
+		name_label = regions[route]
+	elif hero.position.length()>80 and lost==0:
+		dest = Vector3(closest_road.x,0,closest_road.y)
+		name_label = regions[district] if sites.has(closest_road) else "Ruínas"
 	hud.destination = "" if fighting and lost==0 else name_label
 	hud.objective = Vector2(dest.x-hero.position.x,dest.z-hero.position.z)
 
@@ -540,6 +627,9 @@ func save_progress():
 	for key in ["souls","level","won","relic","curse","candle","lost","dawn"]:
 		cfg.set_value("vale",key,get(key))
 	cfg.set_value("vale","grave",grave.position)
+	cfg.set_value("world","visited",visited)
+	cfg.set_value("world","checkpoint",checkpoint)
+	cfg.set_value("world","looted",looted)
 	for point in memories:
 		cfg.set_value("memories",str(int(point.x)),memories[point].visible)
 	if cfg.save(save_path+".tmp")!=OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path+".tmp"),ProjectSettings.globalize_path(save_path))!=OK:
@@ -552,9 +642,132 @@ func load_progress():
 		set(key,cfg.get_value("vale",key,get(key)))
 	for point in memories:
 		memories[point].visible = cfg.get_value("memories",str(int(point.x)),true)
+	visited = cfg.get_value("world","visited",[4])
+	checkpoint = cfg.get_value("world","checkpoint",4)
+	looted = cfg.get_value("world","looted",{})
 	grave.position = cfg.get_value("vale","grave",Vector3.ZERO)
 	grave.text = "◆ %d almas"%lost
 	grave.visible = lost>0
 	enemy.visible = not won
 	hud.saved = true
 	if dawn: awaken()
+
+var closest_road := Vector2.ZERO
+
+func reset_enemies():
+	defeated.clear()
+	for f in foes: f.revive()
+
+func floor_point(point:Vector2) -> Vector3:
+	return Vector3(point.x,terrain.height(point.x,point.y),point.y)
+
+func spawn_at(index:int) -> Vector3:
+	if index==4: return Vector3(0,0,26)
+	return floor_point(sites[index]+Vector2(0,3))
+
+func attune(index:int):
+	if index not in visited:
+		visited.append(index)
+		souls += 120
+		tell("Farol de "+regions[index]+" • +120 almas • %d/9"%visited.size())
+	else:
+		tell("Santuário • Vida e poções restauradas")
+	checkpoint = index
+	route = -1
+	life = 100
+	bottles = 3
+	reset_enemies()
+	sound(440)
+	save_progress()
+
+func travel(index:int):
+	if not active or fighting or index not in visited: return
+	if foes.any(func(f): return f.hp>0 and f.position.distance_to(hero.position)<9):
+		tell("Afaste-se dos inimigos antes de viajar")
+		return
+	checkpoint = index
+	route = -1
+	hud._clear_input()
+	var boss_health := guard
+	reset()
+	if won: guard = boss_health
+	overworld()
+	follow()
+	save_progress()
+	tell(regions[index]+" • Viagem concluída")
+
+func populate(point:Vector2):
+	for key in ruins.keys():
+		if key.distance_to(point)>160:
+			var old = ruins[key]
+			if old.foe:
+				foes.erase(old.foe)
+				old.foe.queue_free()
+			old.mesh.queue_free()
+			ruins.erase(key)
+	var grid := point.snapped(Vector2(200,200))
+	for i in range(-1,2):
+		for j in range(-1,2):
+			var key := grid+Vector2(i,j)*200
+			if key==Vector2.ZERO or absf(key.x)>4800 or absf(key.y)>4800: continue
+			if key.distance_to(point)>137 or ruins.has(key): continue
+			var major := sites.has(key)
+			var region:int = terrain.biome(key.x,key.y)
+			var mesh := preload("res://landmark.gd").new()
+			add_child(mesh)
+			mesh.position = floor_point(key)
+			mesh.setup(region,not major)
+			var foe = null
+			if not major:
+				foe = preload("res://foe.gd").new()
+				add_child(foe)
+				foe.position = floor_point(key+Vector2(0,4))
+				foe.setup((int(key.x/200)+int(key.y/200))%2==0)
+				foe.set_meta("ruin",key)
+				if defeated.has(key):
+					foe.hp = 0
+					foe.hide()
+				foes.append(foe)
+			ruins[key] = {"mesh":mesh,"foe":foe}
+
+func overworld():
+	var p := hero.position
+	var point := Vector2(p.x,p.z)
+	atlas.player = point
+	atlas.allowed = active and not fighting
+	terrain.stream(p)
+	var region:int = terrain.biome(p.x,p.z)
+	var env := get_viewport().world_3d.environment
+	if env:
+		env.fog_height = p.y+.27
+		var tone := Color(MISTS[region])
+		if dawn: tone = tone.lerp(Color("ffe5ba"),.72)
+		env.fog_light_color = env.fog_light_color.lerp(tone,.035)
+		env.fog_density = lerpf(env.fog_density,.019 if p.length()<75 else .012,.04)
+	if district!=region:
+		district = region
+		tell(regions[region]+" • "+str(visited.size())+"/9 santuários")
+	if point.distance_squared_to(last_scan)>36:
+		last_scan = point
+		populate(point)
+		vale.visible = point.length()<205
+		arena.visible = point.length()<165
+	closest = Vector2.ZERO
+	site_index = -1
+	var best := INF
+	for key in ruins:
+		var dist := point.distance_to(key)
+		if dist<best and not looted.has(key):
+			best = dist
+			closest_road = key
+		if dist<4:
+			if sites.has(key): site_index = sites.find(key)
+			else: closest = key
+	if best==INF:
+		closest_road = point.snapped(Vector2(200,200)).clamp(Vector2(-4800,-4800),Vector2(4800,4800))
+		if looted.has(closest_road): closest_road = sites[district]
+		if closest_road==Vector2.ZERO: closest_road = Vector2(0,30)
+	if route==4 and near(0,30): route = -1
+	if site_index>=0 and route==site_index and site_index in visited: route = -1
+	if maxf(absf(p.x),absf(p.z))>=4999 and timer<=0:
+		tell("Limite das terras conhecidas")

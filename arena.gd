@@ -253,11 +253,6 @@ func _ready():
 	pavement()
 	for i in 14:
 		bay(i)
-	for i in 110:
-		var p := radial(rng.randf_range(60,78),rng.randf()*TAU,-13)
-		var h := rng.randf_range(9,20)
-		course(p,2.6,1.3,h,DARK,6)
-		course(p+UP*h,1.36,0,rng.randf_range(2,7),DARK,6)
 	bake(self,surface)
 
 func _process(_delta: float):

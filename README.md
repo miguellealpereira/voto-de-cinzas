@@ -1,6 +1,6 @@
 # Voto de Cinzas
  
-[Baixar APK Android 0.4](https://github.com/miguellealpereira/voto-de-cinzas/raw/refs/heads/main/android/Voto-de-Cinzas.apk) · [Versão 0.3](https://github.com/miguellealpereira/voto-de-cinzas/raw/3c443c1/android/Voto-de-Cinzas.apk) · [Versão 0.2](https://github.com/miguellealpereira/voto-de-cinzas/raw/b1440a5/android/Voto-de-Cinzas.apk) · [Versão 0.1](https://github.com/miguellealpereira/voto-de-cinzas/raw/1d06832/android/Voto-de-Cinzas.apk)
+[Baixar APK Android 0.5](https://github.com/miguellealpereira/voto-de-cinzas/raw/refs/heads/main/android/Voto-de-Cinzas.apk) · [Versão 0.4](https://github.com/miguellealpereira/voto-de-cinzas/raw/55f2419/android/Voto-de-Cinzas.apk) · [Versão 0.3](https://github.com/miguellealpereira/voto-de-cinzas/raw/3c443c1/android/Voto-de-Cinzas.apk) · [Versão 0.2](https://github.com/miguellealpereira/voto-de-cinzas/raw/b1440a5/android/Voto-de-Cinzas.apk) · [Versão 0.1](https://github.com/miguellealpereira/voto-de-cinzas/raw/1d06832/android/Voto-de-Cinzas.apk)
 
 A cada atualização do jogo, publique o código e o APK assinado juntos no GitHub. Mantenha o caminho android/Voto-de-Cinzas.apk, atualize os links e confira o arquivo publicado. Guarde as chaves de assinatura fora do repositório.
 
@@ -16,6 +16,16 @@ Para Android, instale os modelos de exportação oficiais da versão da Godot e 
 
 Engine Godot sob licença MIT. https://godotengine.org/license/
 
+## Atlas de Véspera • 0.5
+
+Abra MAPA ou pressione M fora da luta contra o Guardião. Toque em uma das nove regiões e escolha Marcar na bússola. O indicador mostra a direção em linha reta. Contorne a catedral pelo lado de fora para evitar o duelo. Para uma primeira expedição, siga ao sul pela estrada atrás da brasa até Campos de Cinza.
+
+Mantenha o controle de movimento no limite para acelerar fora da área inicial. Em estradas, a velocidade máxima é de 19,5 m/s. Aproxime-se do centro do santuário e use Acender farol para ganhar 120 almas e desbloquear a viagem rápida. Só é possível viajar para santuários descobertos e longe de inimigos. Ao reabrir o jogo ou morrer, você retorna ao último santuário ativado, não à posição exata em que saiu.
+
+O terreno procedural mede 10 × 10 km no plano horizontal, considerando uma unidade da Godot como um metro. Os limites são ±5000 em X e Z. O jogo carrega até 49 setores de 80 m por vez. Véspera mantém a catedral e a fortaleza originais. Nas outras regiões, os faróis e a paisagem variam por bioma. As ruínas menores nos cruzamentos usam modelos repetidos, guardas e fragmentos coletáveis uma vez por ponto. O atlas é esquemático.
+
+Para testar os limites e a persistência, execute `godot --headless --script tests/world.gd`. Para simular uma corrida contínua da saída sul até o próximo santuário, execute `godot --headless --script tests/road.gd`.
+
 ## Movimento e atmosfera • 0.4
 
 O cavaleiro agora usa pernas articuladas com apoio dos pés calculado pelo deslocamento. A câmera acompanha a aceleração e as curvas. O arco da espada segue a ponta da lâmina. O áudio de vento, passos, rolamento e impacto é gerado em atmosphere.gd.
@@ -30,7 +40,7 @@ O Sentinela golpeia perto dele após 0,84 s e causa 17 de dano. A Sineira marca 
 
 Cada reforço no altar custa 80 almas e concede 4 de dano adicional por golpe, até o nível 5. Ao morrer, retorne ao marcador dourado para resgatar as almas. Outra morte substitui a perda. Descansar na brasa restaura vida e poções e traz os inimigos comuns de volta.
 
-O salvamento automático local guarda suas almas, perdas, memórias, objetos, Dívida, reforços, vitória e amanhecer. Ao reabrir, você volta à entrada com os inimigos comuns vivos. Desinstalar o aplicativo pode apagar o progresso.
+O salvamento automático local guarda suas almas, perdas, memórias, objetos, Dívida, reforços, vitória e amanhecer. Ao reabrir, você volta ao ponto de descanso com os inimigos comuns vivos. Desinstalar o aplicativo pode apagar o progresso.
 
 Teste de progresso com Godot 4.7.2
 

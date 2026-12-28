@@ -158,7 +158,7 @@ func revive():
 	audio.stop()
 
 func safe(p: Vector3) -> bool:
-	return p.length()>=11.15 and absf(p.x)<39.5 and absf(p.z)<39.5 and not (p.x>14.6 and p.x<23.4 and p.z>11.6 and p.z<22.4)
+	return p.length()>=11.15 and absf(p.x)<5000 and absf(p.z)<5000 and not (p.x>14.6 and p.x<23.4 and p.z>11.6 and p.z<22.4)
 
 func tick(dt: float,target: Vector3,speed: float) -> int:
 	if hp<=0: return 0

@@ -98,7 +98,7 @@ func ground():
 	weather.seed = 371
 	weather.frequency = 0.23
 	weather.fractal_octaves = 3
-	for x in range(-41,41):
+	for x in range(-40,40):
 		for z in range(-40,40):
 			if x>=15 and x<23 and z>=12 and z<22:
 				continue
@@ -119,18 +119,6 @@ func ground():
 			for i in 9:
 				course(a.lerp(b,i/9.0)-UP*7,0.64,0.26,rng.randf_range(4.5,7.15),ROCK,5)
 	slab(r-UP*12,8,10,Color.BLACK)
-	# Continuous ridgelines with different frequencies and depths.
-	for layer in 2:
-		var last := Vector3.ZERO
-		for i in 321:
-			var angle := TAU*i/320
-			var ridge := radial(11,angle)
-			var height := 6.0+layer*6+weather.get_noise_2d(ridge.x+layer*30,ridge.z)*15
-			height += weather.get_noise_2d(ridge.x*6,ridge.z*6)*4
-			var summit := radial(61+layer*15+height*.55,angle,height)
-			if i>0:
-				quad(last-UP*(last.y+10),last,summit,summit-UP*(height+10),DARK)
-			last = summit
 	bake(self,surface)
 
 # Worn slate, laid in broken runs with narrow seams and cleft faces.

@@ -44,6 +44,8 @@ func run():
 	g.hud._start()
 	assert(g.active and not g.fighting)
 	g.audio.stop()
+	g.fx.sounds.wind.stop()
+	for player in g.fx.sounds.values(): player.stop()
 	for foe in g.foes: foe.audio.stop()
 	await create_timer(.55).timeout
 	g.queue_free()
