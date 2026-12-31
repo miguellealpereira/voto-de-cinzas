@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D field : repeat_enable, filter_linear_mipmap;
+uniform sampler2D relief : repeat_enable, filter_linear_mipmap;
 uniform float strength = 1.0;
 varying vec3 place;
 
@@ -18,6 +19,12 @@ void fragment(){
 	float seam = 1.0-smoothstep(0.0,0.036+fwidth(veins),abs(veins-0.38));
 	float nearby = 1.0-smoothstep(6.0,32.0,length(VERTEX));
 	float wear = (patchiness-0.5)*0.85+(veins-0.5)*0.57+nearby*((grit-0.5)*0.66-0.19*seam);
+	// Pull the grit gradient back through the world projection, even on meshes without tangents.
+	vec3 bump = texture(relief,uv*1.05).xyz*2.0-1.0;
+	vec2 slope = bump.xy/max(bump.z,0.4);
+	vec3 delta = mat3(VIEW_MATRIX)*vec3(slope.x,dot(slope,vec2(0.48,0.79)),slope.y);
+	vec3 n = normalize(NORMAL);
+	NORMAL = normalize(n + (delta-n*dot(n,delta))*nearby*strength*0.65);
 	ALBEDO = COLOR.rgb * clamp(1.0+strength*wear,0.48,1.46);
 	ROUGHNESS = mix(0.68,0.97,patchiness);
 	SPECULAR = 0.17;

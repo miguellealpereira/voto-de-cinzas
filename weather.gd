@@ -1,6 +1,7 @@
 extends RefCounted
 
 static var field: ImageTexture
+static var relief: ImageTexture
 
 static func texture() -> ImageTexture:
 	if not field:
@@ -11,6 +12,10 @@ static func texture() -> ImageTexture:
 		noise.fractal_type = FastNoiseLite.FRACTAL_FBM
 		noise.fractal_octaves = 5
 		var image := noise.get_seamless_image(256,256,false,false,.18)
+		var normals := image.duplicate() as Image
+		normals.bump_map_to_normal_map(5.0)
+		normals.generate_mipmaps()
+		relief = ImageTexture.create_from_image(normals)
 		image.generate_mipmaps()
 		field = ImageTexture.create_from_image(image)
 	return field
@@ -19,6 +24,7 @@ static func surface(amount:float) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/stone.gdshader")
 	mat.set_shader_parameter("field",texture())
+	mat.set_shader_parameter("relief",relief)
 	mat.set_shader_parameter("strength",amount)
 	return mat
 
