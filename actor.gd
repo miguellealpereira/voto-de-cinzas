@@ -74,6 +74,37 @@ func _plate(n: Node3D, tint: String, x: float, y: float, z: float, h: float, lo:
 			_tri(n,tint,a,c,d)
 			_tri(n,tint,end,d,c)
 
+# Closed ridged plates, batched into the existing bone surface.
+func _facet(bone: Node3D, outline: Array, ridge: Vector3, back: Vector3, steel: String, trim: String):
+	for i in outline.size():
+		var a: Vector3 = outline[i]
+		var b: Vector3 = outline[(i+1)%outline.size()]
+		_tri(bone,trim if i==1 else (steel if i%2==0 else "354964"),a,b,ridge)
+		_tri(bone,DARK,b,a,back)
+
+func _raven(side: int, arm: Node3D, steel: String, trim: String):
+	var s := float(side)
+	# Cheek guards flank the open visor.
+	_facet(_body,[Vector3(.02*s,.69,-.223),Vector3(.171*s,.707,-.15),
+		Vector3(.165*s,.61,-.12),Vector3(.041*s,.535,-.17)],
+		Vector3(.098*s,.64,-.222),Vector3(.09*s,.63,-.12),steel,trim)
+	# Swept temple fins and overlapping shoulder feathers.
+	_facet(_body,[Vector3(.154*s,.77,-.108),Vector3(.204*s,.86,.04),
+		Vector3(.256*s,1.082,.226),Vector3(.182*s,.722,.135)],
+		Vector3(.232*s,.829,.104),Vector3(.139*s,.807,.09),steel,trim)
+	for i in 3:
+		var y := .025-i*.091
+		var x := s*(.328-i*.022)
+		_facet(arm,[Vector3(.012*s,y+.074,.04),Vector3(.148*s,y+.061,-.153),
+			Vector3(x,y+.137-i*.039,.095),Vector3(.164*s,y-.078,.198),Vector3(.02*s,y-.034,.173)],
+			Vector3(.194*s,y+.047,.139),Vector3(.126*s,y-.073,.018),steel,trim)
+	# Raised ribs meet at the breastbone.
+	for i in 2:
+		var y := .31+i*.094
+		_facet(_body,[Vector3(0,y,-.245),Vector3(.257*s,y+.091,-.135),
+			Vector3(.194*s,y-.01,-.168),Vector3(0,y-.066,-.227)],
+			Vector3(.085*s,y+.012,-.263),Vector3(.09*s,y,-.16),steel,trim)
+
 func setup(boss: bool):
 	_boss = boss
 	_previous = position
@@ -110,6 +141,19 @@ func setup(boss: bool):
 	_plate(_body,trim,0,.749,0,.022,.21,.21,1.18)
 	_plate(_body,trim,0,.6,-.207,.22,0,.04,.8,4)
 	_plate(_body,trim,0,.78,0,.21,.068,.009,3.4,4)
+	if not boss:
+		for i in 8:
+			var a := -PI*.62+i*PI*.155
+			var b := a+PI*.155
+			var u := Vector3(sin(a),0,cos(a))
+			var v := Vector3(sin(b),0,cos(b))
+			var low := Vector3.UP*.605
+			var high := Vector3.UP*.75
+			var band := Vector3.UP*.639
+			_tri(_body,trim,band+.221*u,band+.225*u+Vector3.UP*.017,band+.225*v+Vector3.UP*.017)
+			_tri(_body,trim,band+.221*u,band+.225*v+Vector3.UP*.017,band+.221*v)
+			_tri(_body,steel,low+.208*u,high+.237*u,high+.237*v)
+			_tri(_body,steel,low+.208*u,high+.237*v,low+.208*v)
 	for side in [-1,1]:
 		var leg := _bone(_pivot,Vector3(.166*side,0,0))
 		var shin := _bone(_pivot,Vector3.ZERO)
@@ -134,6 +178,8 @@ func setup(boss: bool):
 		for j in 2:
 			_plate(arm,steel,side*.03*j,-.19+.126*j,0,.18,.173+j*.02,.134-j*.05,1,6)
 			_plate(arm,trim,side*.03*j,-.19+.126*j,0,.024,.176+j*.02,.174+j*.02,1,6)
+		if not boss:
+			_raven(side,arm,steel,trim)
 		if boss:
 			_plate(arm,trim,.073*side,.06,0,.259,.088,0,.85,5,.153*side)
 			_plate(_body,trim,.119*side,.81,0,.185,.079,.055,1,5,.179*side)
