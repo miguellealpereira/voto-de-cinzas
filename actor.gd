@@ -51,10 +51,16 @@ func _tri(n: Node3D, tint: String, a: Vector3, b: Vector3, c: Vector3):
 		st.set_smooth_group(-1)
 		_surfaces[n] = st
 	var tool: SurfaceTool = _surfaces[n]
-	tool.set_color(Color(tint))
-	tool.add_vertex(a)
-	tool.add_vertex(b)
-	tool.add_vertex(c)
+
+	var tile := 3
+	if tint==LIGHT: tile = 2
+	elif tint in ["caac77","e5a650"]: tile = 1
+	elif tint in ["71889f","514051","354964"]: tile = 0
+	var base := Color(tint)
+	if tile==0: base = base.lightened(.36)
+	if tile==1: base = base.lightened(.15)
+	tool.set_color(base)
+	preload("res://finish.gd").face(tool,tile,a,b,c)
 
 # Faceted tapered armour. Arguments are lower centre, height and lower/upper radii.
 func _plate(n: Node3D, tint: String, x: float, y: float, z: float, h: float, lo: float, hi: float, depth := 1.0, sides := 8, lean := 0.0):
@@ -257,12 +263,7 @@ func setup(boss: bool):
 			var u := Vector3(0,sin(a),cos(a))
 			var v := Vector3(0,cos(a),-sin(a))
 			_tri(_seal,FIRE,u*.44-v*.045,u*.44+v*.045,u*(.63 if k%4==0 else .48))
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.roughness = .72
-	mat.metallic = .25
+	var mat := preload("res://finish.gd").material()
 	_glow = StandardMaterial3D.new()
 	_glow.emission_enabled = true
 	_glow.emission = Color("ff490d" if boss else "43dfff")

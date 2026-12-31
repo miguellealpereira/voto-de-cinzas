@@ -54,9 +54,7 @@ func tri(node:Node3D,c:Color,a:Vector3,b:Vector3,d:Vector3):
 		surfaces[node] = tool
 	var st:SurfaceTool = surfaces[node]
 	st.set_color(c)
-	st.add_vertex(a)
-	st.add_vertex(b)
-	st.add_vertex(d)
+	preload("res://finish.gd").face(st,4,a,b,d)
 
 func rod(node:Node3D,c:Color,p:Vector3,q:Vector3,r:float,t:float,n:=5):
 	var axis := p.direction_to(q)
@@ -86,7 +84,13 @@ func model():
 		var wolf := preload("res://lobo.glb").instantiate()
 		var coat := wolf.get_node("Torso").mesh.surface_get_material(0).duplicate() as StandardMaterial3D
 		coat.albedo_color = flesh
-		coat.roughness = .84
+		coat.albedo_texture = preload("res://pbr/pele.png")
+		coat.roughness = 1.0
+		coat.roughness_texture = preload("res://pbr/pele_orm.png")
+		coat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		coat.metallic_texture = coat.roughness_texture
+		coat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+		coat.metallic = 1.0
 		for piece in wolf.get_children():
 			piece.owner = null
 			piece.position = Vector3.ZERO
@@ -178,10 +182,7 @@ func model():
 		for i in 5:
 			var x := (i-2)*.133
 			rod(head,Color("ffda73"),skull+Y*.16+X*x,skull+Y*(.78-absf(x))+X*x*1.51,.078,0)
-	var surface := StandardMaterial3D.new()
-	surface.vertex_color_use_as_albedo = true
-	surface.vertex_color_is_srgb = true
-	surface.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var surface := preload("res://finish.gd").material()
 	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for node in surfaces:
 		var st:SurfaceTool = surfaces[node]
