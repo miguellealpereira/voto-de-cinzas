@@ -82,11 +82,31 @@ func model():
 	var neck:float = [.28,.51,.04,.85,.78,.03,.08,.37,.61][id]
 	var skull := Y*neck-Z*.35
 	var wide := .54 if id==6 else .31
-	rod(body,flesh,-Z*.61,Z*.29,.42,.52,8)
-	rod(body,shadow,Z*.29,Z*.81,.52,.21,8)
-	rod(head,flesh,Vector3.ZERO,skull,.341,.228)
-	rod(head,flesh,skull+Z*.21,skull-Z*.19,wide*.83,wide,8)
-	rod(head,edge,skull-Z*.19,skull-Z*(.31 if id in [2,3,5,6] else .61),wide*.76,.073)
+	if id==0:
+		var wolf := preload("res://lobo.glb").instantiate()
+		var coat := StandardMaterial3D.new()
+		coat.albedo_color = flesh
+		coat.roughness = .84
+		for piece in wolf.get_children():
+			piece.owner = null
+			piece.position = Vector3.ZERO
+			wolf.remove_child(piece)
+			piece.material_override = coat
+			if piece.name == &"Skull":
+				head.add_child(piece)
+			else:
+				body.add_child(piece)
+		wolf.free()
+		rod(head,shadow,Vector3(0,.29,-.912),Vector3(0,.285,-.99),.111,.068,8)
+		for side in [-1,1]:
+			var fang := Vector3(side*.102,.212,-.784)
+			rod(head,edge,fang,fang-Y*.145+Z*.025,.037,0,6)
+	else:
+		rod(body,flesh,-Z*.61,Z*.29,.42,.52,8)
+		rod(body,shadow,Z*.29,Z*.81,.52,.21,8)
+		rod(head,flesh,Vector3.ZERO,skull,.341,.228)
+		rod(head,flesh,skull+Z*.21,skull-Z*.19,wide*.83,wide,8)
+		rod(head,edge,skull-Z*.19,skull-Z*(.31 if id in [2,3,5,6] else .61),wide*.76,.073)
 	var eyes := part(head,skull)
 	for side in [-1.0,1.0]:
 		var s:Vector3 = X*side
