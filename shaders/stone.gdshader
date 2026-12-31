@@ -36,7 +36,8 @@ void fragment(){
 	ROUGHNESS = mix(0.81,rough,nearby);
 	SPECULAR = 0.32;
 	vec3 offset = (place-feet)*vec3(1.0,2.6,1.0);
-	float contact = smoothstep(0.015,0.52,dot(offset,offset));
+	float radius_sq = dot(offset,offset);
+	float contact = 1.0 - 0.62*exp(-9.0*radius_sq) - 0.38*exp(-2.8*radius_sq);
 	float visibility = strata.g * mix(1.0,grains.g,0.55) * (1.0-0.32*seam);
 	float occlusion = mix(1.0,visibility,nearby) * mix(0.32,1.0,contact);
 	AO = occlusion;

@@ -217,7 +217,9 @@ void sky(){
 	rim.directional_shadow_max_distance = 25
 	rim.shadow_bias = 0.085
 	rim.shadow_normal_bias = 1.1
-	rim.shadow_opacity = 0.83
+	rim.shadow_opacity = 0.76
+	rim.shadow_blur = 1.55 if OS.has_feature("mobile") else 2.6
+	rim.directional_shadow_fade_start = 0.75
 	add_child(rim)
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-48,-37,0)
