@@ -303,7 +303,7 @@ func setup(boss: bool):
 
 # Each planted ankle stays in parent space until toe-off. The free foot
 # follows a predicted landing, using the measured local movement vector.
-func _gait(dt: float, tuck: float):
+func _gait(dt: float, tuck: float, t: float, impact: float):
 	var length := _pivot.scale.y
 	var delta := position-_previous
 	_previous = position
@@ -321,6 +321,15 @@ func _gait(dt: float, tuck: float):
 	_lean = lerpf(_lean,clampf(-_travel.z/6.5,-.6,1),1-exp(-dt*12))
 	var bounce := sin(TAU*(_step*2-contact))*running*.041
 	_pivot.position.y = length*lerpf(.956-bounce-.028*running-.059*_weight,.862,tuck)
+	# Blend a fencing step over locomotion without feeding it into the planted anchors.
+	var plant := smoothstep(.095,impact-.055,t)
+	var reset := smoothstep(impact+.145,.98,t)
+	var stance := (1.0-smoothstep(.15,1.6,rate)) if not _boss and tuck==0 else 0.0
+	var step := plant*(1-reset)*stance
+	var shift := smoothstep(.14,impact+.045,t)*(1-smoothstep(impact+.09,.94,t))*stance
+	_pivot.position.z = -(.225+.075*_weight)*shift
+	_pivot.position.x = -.052*shift
+	_pivot.position.y -= (.079+.027*_weight)*shift
 	for i in 2:
 		var phase := fposmod(_step+i*.5,1.0)
 		var side := -1 if i==0 else 1
@@ -340,7 +349,11 @@ func _gait(dt: float, tuck: float):
 			local = base+(local-base).limit_length(.685)
 		_anchors[i] = position+basis*local*length
 		var hip := _legs[i].position
-		var foot := local-Vector3.UP*_pivot.position.y/length
+		if i==0:
+			local.z -= (.47+.14*_weight)*step
+			local.x -= .04*step
+			local.y += .092*stance*(sin(PI*plant)+.72*sin(PI*reset))
+		var foot := local-_pivot.position/length
 		foot = foot.lerp(Vector3(.192*side,-.275,.155),tuck)
 		var span := (foot-hip).limit_length(.968)
 		var pole := Vector3(.15*side,0,-1).slide(span.normalized()).normalized()
@@ -358,18 +371,23 @@ func pose(_speed: float, attack: float, roll: float, rage: bool):
 	var r := maxf(0,roll)
 	var tuck := smoothstep(0,.24,r)*(1-smoothstep(.72,1,r))
 	_pivot.rotation.x = -TAU*smoothstep(.109,.915,r)
-	_gait(dt,tuck)
-	var stride := sin(_step*TAU)*_lift
 	var t := maxf(0,attack)
 	var impact := .5+.07*_weight
+	_gait(dt,tuck,t,impact)
+	var stride := sin(_step*TAU)*_lift
 	var load := smoothstep(0,impact-.129,t)
 	var cut := smoothstep(impact-.147,impact+.147,t)
 	var recover := 1-smoothstep(impact+.151,1,t)
 	var arc := load*recover
 	var recoil := hurt*hurt
 	var twist := (.74-1.57*cut)*arc
+	var lean := (.12-.41*cut)*arc
+	if not _boss:
+		var drive := smoothstep(impact-.26,impact+.035,t)
+		lean = -(.045+(.26+.075*_weight)*drive)*arc
+		twist = (.42-1.04*cut)*arc
 	_body.position = Vector3(stride*.027,.011*sin(_clock*2)-.09*tuck,.32*tuck+.136*recoil)
-	_body.rotation = Vector3(-.21*_lean-1.01*tuck+.34*recoil+(.12-.41*cut)*arc,twist+.137*stride,-.16*recoil-.027*_travel.x)
+	_body.rotation = Vector3(-.21*_lean-1.01*tuck+.34*recoil+lean,twist+.137*stride,-.16*recoil-.027*_travel.x)
 	_off.rotation = Vector3(.31+.35*stride+.53*tuck+.35*arc,0,.176+.36*arc)
 	_arm.rotation = Vector3(.19-.44*stride+arc*(1.66-.76*cut)+.41*tuck,0,-.266-.29*arc)
 	_arm.rotation.z -= shoulder_lift
