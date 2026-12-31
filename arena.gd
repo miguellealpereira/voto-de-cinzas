@@ -13,7 +13,7 @@ var st := SurfaceTool.new()
 var surface := StandardMaterial3D.new()
 var fire := StandardMaterial3D.new()
 var bays: Array[Node3D] = []
-var noise_map: ImageTexture
+
 var halo := QuadMesh.new()
 var flames: Array[Node3D] = []
 
@@ -165,34 +165,39 @@ func atmosphere():
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	env.sky.radiance_size = Sky.RADIANCE_SIZE_32
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_128
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()
 	mat.shader.code = """
 shader_type sky;
 uniform float dawn = 0.0;
-uniform sampler2D cloud_map : repeat_enable,filter_linear_mipmap;
+uniform sampler2D panorama : repeat_enable, filter_linear;
 void sky(){
 	vec3 d = EYEDIR;
-	float r = distance(d, normalize(vec3(0.23,0.32,-1.0)));
-	vec2 p = d.xz/(0.38+max(d.y,-0.19));
-	float low = texture(cloud_map,p*0.67).r;
-	float high = texture(cloud_map,p*1.94+low*0.14).r;
-	float billow = smoothstep(0.34,0.67,low*0.71+high*0.29);
-	vec3 night = mix(vec3(0.25,0.49,0.56),vec3(0.008,0.037,0.077),smoothstep(-0.05,0.60,d.y));
-	vec3 day = mix(vec3(1.0,0.69,0.35),vec3(0.13,0.38,0.61),smoothstep(0.0,0.63,d.y));
-	vec3 base = mix(night,day,dawn);
-	vec3 clouds = mix(base*0.27,base*1.12,billow);
-	vec3 light = mix(vec3(1.0,0.51,0.21),vec3(1.0,0.89,0.52),dawn);
-	float corona = exp(-r*6.7)*(0.4+high*1.25)+1.5*exp(-abs(r-0.106)*151.0);
-	vec3 disk = mix(vec3(0.009,0.018,0.029),light,dawn);
-	COLOR = mix(disk,clouds+light*corona,smoothstep(0.099,0.106,r));
-	COLOR += base*smoothstep(0.54,0.81,high)*0.26;
+	vec2 uv = vec2(0.5+atan(d.x,-d.z)/TAU,0.5-asin(clamp(d.y,-1.0,1.0))/PI);
+	vec3 radiance = texture(panorama,uv).rgb;
+	float r = distance(d,normalize(vec3(0.23,0.32,-1.0)));
+	float rim = abs(r-0.106);
+	vec3 morning = mix(vec3(1.22,0.52,0.19),vec3(0.055,0.24,0.58),smoothstep(0.0,0.62,d.y));
+	radiance = mix(radiance*vec3(.75,.84,.98),radiance*.62+morning*.75,dawn);
+	vec3 gold = mix(vec3(1.0,0.44,0.115),vec3(1.0,0.85,0.56),dawn);
+	vec3 disk = mix(vec3(0.002,0.003,0.009),gold*12.0,dawn);
+	radiance += gold*(8.0*exp(-rim*160.0)+0.8*exp(-rim*22.0));
+	radiance = mix(disk,radiance,smoothstep(0.100,0.106,r));
+	// Keep the linear sky for lighting, compress the visible highlights on GLES.
+	#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		if (!AT_CUBEMAP_PASS) {
+			radiance = pow(radiance/(radiance+vec3(0.82)),vec3(0.48));
+		}
+	#endif
+	COLOR = radiance;
 }
 """
-	mat.set_shader_parameter("cloud_map",noise_map)
+	mat.set_shader_parameter("panorama",preload("res://sky/vespera.hdr"))
 	env.sky.sky_material = mat
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = .4
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.ambient_light_color = Color("99b8ce")
 	env.ambient_light_energy = 0.42
 	env.fog_enabled = true
@@ -222,12 +227,6 @@ void sky(){
 
 func _ready():
 	rng.seed = 459
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.026
-	noise.fractal_octaves = 5
-	var image := noise.get_seamless_image(256,256)
-	image.generate_mipmaps()
-	noise_map = ImageTexture.create_from_image(image)
 	var gradient := GradientTexture2D.new()
 	gradient.gradient = Gradient.new()
 	gradient.gradient.colors = PackedColorArray([Color("ffa34ce0"),Color("fb561329"),Color("fc250000")])

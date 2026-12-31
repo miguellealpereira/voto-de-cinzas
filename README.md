@@ -1,6 +1,6 @@
 # Voto de Cinzas
  
-[Baixar APK Android 0.6](https://github.com/miguellealpereira/voto-de-cinzas/raw/refs/heads/main/android/Voto-de-Cinzas.apk) · [Versão 0.5](https://github.com/miguellealpereira/voto-de-cinzas/raw/87fd637/android/Voto-de-Cinzas.apk) · [Versão 0.4](https://github.com/miguellealpereira/voto-de-cinzas/raw/55f2419/android/Voto-de-Cinzas.apk) · [Versão 0.3](https://github.com/miguellealpereira/voto-de-cinzas/raw/3c443c1/android/Voto-de-Cinzas.apk) · [Versão 0.2](https://github.com/miguellealpereira/voto-de-cinzas/raw/b1440a5/android/Voto-de-Cinzas.apk) · [Versão 0.1](https://github.com/miguellealpereira/voto-de-cinzas/raw/1d06832/android/Voto-de-Cinzas.apk)
+[Baixar APK Android 0.7](https://github.com/miguellealpereira/voto-de-cinzas/raw/refs/heads/main/android/Voto-de-Cinzas.apk) · [Versão 0.6](https://github.com/miguellealpereira/voto-de-cinzas/raw/e0a8332/android/Voto-de-Cinzas.apk) · [Versão 0.5](https://github.com/miguellealpereira/voto-de-cinzas/raw/87fd637/android/Voto-de-Cinzas.apk) · [Versão 0.4](https://github.com/miguellealpereira/voto-de-cinzas/raw/55f2419/android/Voto-de-Cinzas.apk) · [Versão 0.3](https://github.com/miguellealpereira/voto-de-cinzas/raw/3c443c1/android/Voto-de-Cinzas.apk) · [Versão 0.2](https://github.com/miguellealpereira/voto-de-cinzas/raw/b1440a5/android/Voto-de-Cinzas.apk) · [Versão 0.1](https://github.com/miguellealpereira/voto-de-cinzas/raw/1d06832/android/Voto-de-Cinzas.apk)
 
 A cada atualização do jogo, publique o código e o APK assinado juntos no GitHub. Mantenha o caminho android/Voto-de-Cinzas.apk, atualize os links e confira o arquivo publicado. Guarde as chaves de assinatura fora do repositório.
 
@@ -15,6 +15,12 @@ Os modelos editáveis em models são cópias estáticas em GLB. As malhas e anim
 Para Android, instale os modelos de exportação oficiais da versão da Godot e configure o SDK Android e Java no editor. O preset Android gera um APK sem assinatura. Assine com apksigner usando sua própria chave antes da instalação. Não inclua chaves no Git.
 
 Engine Godot sob licença MIT. https://godotengine.org/license/
+
+## Céu HDR • 0.7
+
+O panorama original de 2048 × 1024 em `sky/vespera.hdr` ilumina o cenário e alimenta os reflexos. O shader em `arena.gd` combina o panorama com o eclipse e o amanhecer. A imagem é adaptada para telas comuns no renderizador de compatibilidade. A versão não ativa saída HDR10 no Android.
+
+O panorama já está incluído. Para regenerar, execute `python tools/sky.py` com NumPy e SciPy. Após importar o projeto, `godot --headless --script tests/sky.gd` verifica se a textura mantém valores acima de 1.
 
 ## As nove crônicas • 0.6
 

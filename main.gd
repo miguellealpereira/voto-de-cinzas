@@ -676,8 +676,9 @@ func guide():
 func awaken():
 	var env := get_viewport().world_3d.environment
 	if env:
-		env.fog_light_color = Color("ffe5ba")
-		env.ambient_light_energy = 1.3
+		env.fog_light_color = Color("c79e80")
+		env.fog_density = .012
+		env.ambient_light_energy = .79
 		env.sky.sky_material.set_shader_parameter("dawn",1.0)
 
 func save_progress():
@@ -812,9 +813,9 @@ func overworld():
 	if env:
 		env.fog_height = p.y+.27
 		var tone := Color(MISTS[region])
-		if dawn: tone = tone.lerp(Color("ffe5ba"),.72)
+		if dawn: tone = tone.lerp(Color("c79e80"),.72)
 		env.fog_light_color = env.fog_light_color.lerp(tone,.035)
-		env.fog_density = lerpf(env.fog_density,.019 if p.length()<75 else .012,.04)
+		env.fog_density = lerpf(env.fog_density,.012 if dawn else .019 if p.length()<75 else .012,.04)
 	if district!=region:
 		district = region
 		tell(regions[region]+" • "+str(visited.size())+"/9 santuários")
