@@ -795,7 +795,7 @@ func populate(point:Vector2):
 			var mesh := preload("res://landmark.gd").new()
 			add_child(mesh)
 			mesh.position = floor_point(key)
-			mesh.setup(region,not major)
+			mesh.setup(region,not major,key.distance_to(point))
 			var foe = null
 			if not major:
 				var wild := posmod(int(key.x/200)*3+int(key.y/200)*7,5)<2
@@ -814,6 +814,8 @@ func populate(point:Vector2):
 func overworld():
 	var p := hero.position
 	var point := Vector2(p.x,p.z)
+	for foe in foes:
+		if foe is Beast and foe.visible: foe.update_detail(p.distance_to(foe.position))
 	atlas.player = point
 	atlas.allowed = active and not fighting and duel==null
 	terrain.stream(p)
@@ -840,6 +842,7 @@ func overworld():
 	var best := INF
 	for key in ruins:
 		var dist := point.distance_to(key)
+		if not ruins[key].has("chapter"): ruins[key].mesh.update_detail(dist)
 		if dist<best and not looted.has(key):
 			best = dist
 			closest_road = key

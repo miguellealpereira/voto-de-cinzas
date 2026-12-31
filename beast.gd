@@ -29,6 +29,12 @@ var bar: Label3D
 var sigils: Array[Node3D] = []
 var targets: Array[Vector3] = []
 var fire := StandardMaterial3D.new()
+const Detail = preload("res://detail.gd")
+var level := 0
+var parts := {}
+var rods := []
+var feathers := []
+var variants := {}
 var surfaces := {}
 var clock := 0.0
 var stride := 0.0
@@ -57,6 +63,32 @@ func tri(node:Node3D,c:Color,a:Vector3,b:Vector3,d:Vector3):
 	preload("res://finish.gd").face(st,4,a,b,d)
 
 func rod(node:Node3D,c:Color,p:Vector3,q:Vector3,r:float,t:float,n:=5):
+	rods.append([node,c,p,q,r,t,n])
+	_draw_rod(node,c,p,q,r,t,n)
+
+func feather(node:Node3D,c:Color,a:Vector3,b:Vector3,d:Vector3):
+	feathers.append([node,c,a,b,d])
+	tri(node,c,a,b,d)
+
+func update_detail(distance:float):
+	var next := Detail.select(level,distance/(1.65 if major else 1.0),16,40)
+	if next==level: return
+	level = next
+	if not variants.has(level):
+		for args in rods: _draw_rod.callv(args)
+		for args in feathers: tri.callv(args)
+		var meshes := {}
+		for node in surfaces:
+			var st:SurfaceTool = surfaces[node]
+			st.generate_normals()
+			meshes[node] = st.commit()
+		variants[level] = meshes
+		surfaces.clear()
+	for node in parts:
+		parts[node].mesh = variants[level][node]
+
+func _draw_rod(node:Node3D,c:Color,p:Vector3,q:Vector3,r:float,t:float,n:int):
+	n = Detail.sides(n,level)
 	var axis := p.direction_to(q)
 	var u := axis.cross(X if absf(axis.x)<.9 else Z).normalized()
 	for i in n:
@@ -134,9 +166,9 @@ func model():
 			for j in 8:
 				var a := bend*(1-j*.12)
 				var tip := s*(2.27-.159*j)+Z*(.09+j*.167)+Y*(.87-.172*j)
-				tri(wing,shadow,a,tip,a-X*side*.38+Z*.23)
+				feather(wing,shadow,a,tip,a-X*side*.38+Z*.23)
 				if id==8:
-					tri(wing,edge,bend,tip,tip-s*.155+Z*.181-Y*.18)
+					feather(wing,edge,bend,tip,tip-s*.155+Z*.181-Y*.18)
 				else:
 					rod(wing,edge if j%3==0 else flesh,a,tip,.131,0)
 		if id in [2,5]:
@@ -183,12 +215,15 @@ func model():
 			var x := (i-2)*.133
 			rod(head,Color("ffda73"),skull+Y*.16+X*x,skull+Y*(.78-absf(x))+X*x*1.51,.078,0)
 	var surface := preload("res://finish.gd").material()
+	variants[0] = {}
 	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for node in surfaces:
 		var st:SurfaceTool = surfaces[node]
 		st.generate_normals()
 		var m := MeshInstance3D.new()
 		m.mesh = st.commit()
+		parts[node] = m
+		variants[0][node] = m.mesh
 		m.material_override = fire if node==eyes else surface
 		node.add_child(m)
 	surfaces.clear()

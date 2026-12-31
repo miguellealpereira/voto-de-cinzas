@@ -13,6 +13,12 @@ var magic: Color
 var dark: Color
 var mesh := SurfaceTool.new()
 var lights := SurfaceTool.new()
+const Detail = preload("res://detail.gd")
+var level := -1
+var variants := {}
+var region_id: int
+var small: bool
+var seed_value: int
 var rng := RandomNumberGenerator.new()
 
 func radial(a: float,r: float,h:=0.0) -> Vector3:
@@ -26,6 +32,7 @@ func face(a: Vector3,b: Vector3,c: Vector3,tint: Color):
 	st.add_vertex(b)
 
 func rod(p: Vector3,q: Vector3,r: float,t: float,tint: Color,n:=5):
+	n = Detail.sides(n,level)
 	var axis := p.direction_to(q)
 	var ref := Z if absf(axis.z)<.9 else X
 	var u := axis.cross(ref).normalized()
@@ -41,9 +48,10 @@ func rod(p: Vector3,q: Vector3,r: float,t: float,tint: Color,n:=5):
 
 func ring(p: Vector3,r: float,w: float,tint: Color,vertical:=true):
 	var v := Y if vertical else Z
-	for j in 18:
-		var a := TAU*j/18
-		var b := TAU*(j+1)/18
+	var steps: int = [18,12,8][level]
+	for j in steps:
+		var a := TAU*j/steps
+		var b := TAU*(j+1)/steps
 		rod(p+r*(X*cos(a)+v*sin(a)),p+r*(X*cos(b)+v*sin(b)),w,w,tint,4)
 
 func foundation(p: Vector3,r: float,h: float):
@@ -172,8 +180,24 @@ func monument(id: int):
 	rod(Y*6.4,Y*44,.16,.045,magic,6)
 	ring(Y*5.6,1.51,.14,trim,false)
 
-func setup(region: int,minor: bool):
-	rng.seed = hash(position)+region
+func setup(region: int,minor: bool,distance:=0.0):
+	region_id = region
+	small = minor
+	seed_value = hash(position)+region
+	update_detail(distance)
+
+func update_detail(distance:float):
+	var next := Detail.select(level,distance,32,78)
+	if next==level: return
+	level = next
+	if not variants.has(level):
+		_build(region_id,small)
+	for i in 2:
+		get_child(i).mesh = variants[level][i]
+
+func _build(region:int,minor:bool):
+	rng.seed = seed_value
+	var pair: Array[ArrayMesh] = []
 	stone = Color(STONES[region])
 	trim = Color(TRIMS[region])
 	magic = Color(FIRES[region])
@@ -185,8 +209,10 @@ func setup(region: int,minor: bool):
 	else: monument(region)
 	for st in [mesh,lights]:
 		st.generate_normals()
+		pair.append(st.commit())
+		st.clear()
+		if not variants.is_empty(): continue
 		var m := MeshInstance3D.new()
-		m.mesh = st.commit()
 		var mat := StandardMaterial3D.new()
 		mat.vertex_color_use_as_albedo = true
 		mat.vertex_color_is_srgb = true
@@ -196,4 +222,4 @@ func setup(region: int,minor: bool):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.material_override = mat
 		add_child(m)
-		st.clear()
+	variants[level] = pair
