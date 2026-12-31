@@ -30,6 +30,12 @@ var _lean := 0.0
 
 const JointSkin = preload("res://joints.gd")
 var joints: JointSkin
+@export_group("Controles de pose")
+@export_range(-.4,.4) var shoulder_lift := 0.0
+@export_range(-.3,.3) var hip_roll := 0.0
+@export_range(0,1) var sword_grip := .75
+@export_range(0,1) var shield_grip := .55
+var _effort := 0.0
 var _weight := 0.0
 
 
@@ -181,7 +187,7 @@ func setup(boss: bool):
 		_plate(boot,trim,0,-.106,-.053,.018,.128,.13,1.66)
 		_plate(boot,steel,0,-.077,-.134,.09,.101,.079,1.2)
 		var arm := _arm if side < 0 else _off
-		_plate(arm,INK,0,-.68,0,.68 if boss else .54,.092,.12)
+		_plate(arm,INK,0,-.68 if boss else -.565,0,.68 if boss else .425,.092,.12)
 		_plate(arm,steel,0,-.57,0,.255,.089,.13)
 		_plate(arm,trim,0,-.572,0,.039,.099,.1)
 		for j in 2:
@@ -238,6 +244,9 @@ func setup(boss: bool):
 	blade.rotation.x = -PI/2
 	blade_light.reparent(blade,false)
 	blade_light.position = Vector3.ZERO
+	if not boss:
+		_plate(blade,INK,-.063,-.09,-.047,.18,.056,.058,1.2)
+		_plate(_off,INK,.068,-.648,0,.096,.09,.081,1.19)
 	_plate(blade,DARK,0,-.28,0,.56,.034,.034)
 	_plate(blade,trim,0,-.31,0,.099,.06,.04)
 	_plate(blade,trim,0,.184,0,.074,.296,.196,.22,4)
@@ -363,12 +372,10 @@ func pose(_speed: float, attack: float, roll: float, rage: bool):
 	_body.rotation = Vector3(-.21*_lean-1.01*tuck+.34*recoil+(.12-.41*cut)*arc,twist+.137*stride,-.16*recoil-.027*_travel.x)
 	_off.rotation = Vector3(.31+.35*stride+.53*tuck+.35*arc,0,.176+.36*arc)
 	_arm.rotation = Vector3(.19-.44*stride+arc*(1.66-.76*cut)+.41*tuck,0,-.266-.29*arc)
-	if joints:
-		for i in 2:
-			joints.bend(i,_shins[i].position,_legs[i].basis,_shins[i].basis)
-			var arm := _arm if i==0 else _off
-			var inward := Basis(Vector3.BACK,(-1 if i==0 else 1)*PI*.5)
-			joints.bend(2+i,_body.transform*arm.position,_body.basis*inward,_body.basis*arm.basis)
+	_arm.rotation.z -= shoulder_lift
+	_off.rotation.z += shoulder_lift
+	_body.rotation.z += hip_roll
+	_effort = arc
 	# The wrist drives a wide horizontal slash or a descending diagonal.
 	var yaw := lerpf(.88,(1.94-4.21*cut)*(1-.36*_weight),arc)
 	var pitch := lerpf(-.27,lerpf(.84+.61*_weight,-.48,cut+.23*_weight*sin(PI*cut)),arc)
@@ -381,6 +388,20 @@ func pose(_speed: float, attack: float, roll: float, rage: bool):
 	_crown.rotation.z = _clock*(.21 if rage else .065)
 	_glow.emission_energy_multiplier = 4+sin(_clock*9) if rage else 2.0
 
+	_skin()
+
+func _skin():
+	if joints:
+		for i in 2:
+			joints.bend(i,_shins[i].position,_legs[i].basis,_shins[i].basis)
+			var arm := _arm if i==0 else _off
+			var inward := Basis(Vector3.BACK,(-1 if i==0 else 1)*PI*.5)
+			joints.bend(2+i,_body.transform*arm.position,_body.basis*inward,_body.basis*arm.basis)
+			joints.bend(4+i,_legs[i].position,_body.basis,_legs[i].basis)
+		joints.grip(0,_body.transform*_arm.transform*_blade.transform,minf(1,sword_grip+.25*_effort))
+		var handle := Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(.024,-.605,0))
+		joints.grip(1,_body.transform*_off.transform*handle,minf(1,shield_grip+.45*_guard))
+
 func effects(echo: bool, parrying: bool, heavy: bool):
 	if _boss: return
 	var dt := get_physics_process_delta_time()
@@ -391,6 +412,7 @@ func effects(echo: bool, parrying: bool, heavy: bool):
 	_guard = move_toward(_guard,float(parrying),dt*(17 if parrying else 7))
 	_off.rotation.x = lerpf(_off.rotation.x,1.52,_guard)
 	_off.rotation.y = 1.04*_guard
+	if _guard>0: _skin()
 	_seal.visible = parrying
 	if parrying:
 		_seal.rotation.x = _clock*3
