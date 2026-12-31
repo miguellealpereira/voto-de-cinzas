@@ -28,6 +28,8 @@ var _fringe: Node3D
 var _lift := 0.0
 var _lean := 0.0
 
+const JointSkin = preload("res://joints.gd")
+var joints: JointSkin
 var _weight := 0.0
 
 
@@ -162,9 +164,10 @@ func setup(boss: bool):
 		_shins.append(shin)
 		_boots.append(boot)
 		_anchors.append(position+basis*Vector3(.18*side,.12,0)*_pivot.scale.y)
-		_plate(leg,INK,0,-.49,0,.49,.091,.137)
+		var thigh_length := .49 if boss else .39
+		_plate(leg,INK,0,-thigh_length,0,thigh_length,.091,.137)
 		_plate(leg,steel,0,-.32,0,.14,.119,.135,.95,6)
-		_plate(shin,INK,0,-.49,0,.52,.08,.105)
+		_plate(shin,INK,0,-.49,0,.52 if boss else .39,.08,.105)
 		_plate(shin,steel,0,-.426,0,.365,.089,.122,.98,6)
 		_plate(shin,trim,0,-.097,0,.028,.129,.132)
 		_plate(shin,steel,0,-.095,-.072,.16,.103,.122,.95,5)
@@ -172,7 +175,7 @@ func setup(boss: bool):
 		_plate(boot,trim,0,-.106,-.053,.018,.128,.13,1.66)
 		_plate(boot,steel,0,-.077,-.134,.09,.101,.079,1.2)
 		var arm := _arm if side < 0 else _off
-		_plate(arm,INK,0,-.68,0,.68,.092,.12)
+		_plate(arm,INK,0,-.68,0,.68 if boss else .54,.092,.12)
 		_plate(arm,steel,0,-.57,0,.255,.089,.13)
 		_plate(arm,trim,0,-.572,0,.039,.099,.1)
 		for j in 2:
@@ -282,6 +285,10 @@ func setup(boss: bool):
 			mesh.material_override = gold
 		node.add_child(mesh)
 	_surfaces.clear()
+	if not boss:
+		joints = JointSkin.new()
+		_pivot.add_child(joints)
+		joints.build()
 	pose(0,-1,-1,false)
 
 # Each planted ankle stays in parent space until toe-off. The free foot
@@ -355,6 +362,12 @@ func pose(_speed: float, attack: float, roll: float, rage: bool):
 	_body.rotation = Vector3(-.21*_lean-1.01*tuck+.34*recoil+(.12-.41*cut)*arc,twist+.137*stride,-.16*recoil-.027*_travel.x)
 	_off.rotation = Vector3(.31+.35*stride+.53*tuck+.35*arc,0,.176+.36*arc)
 	_arm.rotation = Vector3(.19-.44*stride+arc*(1.66-.76*cut)+.41*tuck,0,-.266-.29*arc)
+	if joints:
+		for i in 2:
+			joints.bend(i,_shins[i].position,_legs[i].basis,_shins[i].basis)
+			var arm := _arm if i==0 else _off
+			var inward := Basis(Vector3.BACK,(-1 if i==0 else 1)*PI*.5)
+			joints.bend(2+i,_body.transform*arm.position,_body.basis*inward,_body.basis*arm.basis)
 	# The wrist drives a wide horizontal slash or a descending diagonal.
 	var yaw := lerpf(.88,(1.94-4.21*cut)*(1-.36*_weight),arc)
 	var pitch := lerpf(-.27,lerpf(.84+.61*_weight,-.48,cut+.23*_weight*sin(PI*cut)),arc)
