@@ -71,7 +71,7 @@ func feather(node:Node3D,c:Color,a:Vector3,b:Vector3,d:Vector3):
 	tri(node,c,a,b,d)
 
 func update_detail(distance:float):
-	var next := Detail.select(level,distance/(1.65 if major else 1.0),16,40)
+	var next := Detail.select(level,distance/(1.65 if major else 1.0),Detail.BEASTS)
 	if next==level: return
 	level = next
 	if not variants.has(level):
@@ -96,10 +96,12 @@ func _draw_rod(node:Node3D,c:Color,p:Vector3,q:Vector3,r:float,t:float,n:int):
 		var b := u.rotated(axis,TAU*(i+1)/n)
 		if r>0:
 			tri(node,c,p+a*r,q+b*t,p+b*r)
-			tri(node,c,p,p+a*r,p+b*r)
+			if level<4: tri(node,c,p,p+a*r,p+b*r)
+			elif i==1: tri(node,c,p+u*r,p+a*r,p+b*r)
 		if t>0:
 			tri(node,c,p+a*r,q+a*t,q+b*t)
-			tri(node,c,q,q+b*t,q+a*t)
+			if level<4: tri(node,c,q,q+b*t,q+a*t)
+			elif i==1: tri(node,c,q+u*t,q+b*t,q+a*t)
 
 func model():
 	add_child(body)

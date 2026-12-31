@@ -1,13 +1,20 @@
 extends RefCounted
 
-# Separate return thresholds prevent oscillation. Handle teleports in one update.
-static func select(current:int, distance:float, near:float, far:float) -> int:
-	if distance >= far: return 2
-	if distance >= far*.86 and current==2: return 2
-	if distance >= near: return 1
-	if distance >= near*.86 and current>0: return 1
+const SITES := [32.0,52.0,78.0,110.0]
+const BEASTS := [16.0,26.0,40.0,55.0]
+const RING_STEPS := [18,15,12,8,6]
+
+# Use the return threshold only for boundaries already crossed.
+static func select(current:int, distance:float, limits:Array) -> int:
+	for i in range(limits.size()-1,-1,-1):
+		if distance >= limits[i]*(.86 if current>i else 1.0):
+			return i+1
 	return 0
 
 static func sides(n:int, level:int) -> int:
-	if level==0: return n
-	return maxi(3,ceili(n*.72) if level==1 else ceili(n*.45))
+	match level:
+		0: return n
+		1: return n-1 if n>=6 else n
+		2: return maxi(3,ceili(n*.72))
+		3: return maxi(3,ceili(n*.45))
+		_: return 3

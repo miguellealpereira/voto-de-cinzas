@@ -41,14 +41,16 @@ func rod(p: Vector3,q: Vector3,r: float,t: float,tint: Color,n:=5):
 		var b := u.rotated(axis,TAU*(j+1)/n)
 		if r>0:
 			face(p+r*a,p+r*b,q+t*b,tint)
-			face(p,p+r*b,p+r*a,tint)
+			if level<4: face(p,p+r*b,p+r*a,tint)
+			elif j==1: face(p+r*u,p+r*b,p+r*a,tint)
 		if t>0:
 			face(p+r*a,q+t*b,q+t*a,tint)
-			face(q,q+t*a,q+t*b,tint)
+			if level<4: face(q,q+t*a,q+t*b,tint)
+			elif j==1: face(q+t*u,q+t*a,q+t*b,tint)
 
 func ring(p: Vector3,r: float,w: float,tint: Color,vertical:=true):
 	var v := Y if vertical else Z
-	var steps: int = [18,12,8][level]
+	var steps: int = Detail.RING_STEPS[level]
 	for j in steps:
 		var a := TAU*j/steps
 		var b := TAU*(j+1)/steps
@@ -187,7 +189,7 @@ func setup(region: int,minor: bool,distance:=0.0):
 	update_detail(distance)
 
 func update_detail(distance:float):
-	var next := Detail.select(level,distance,32,78)
+	var next := Detail.select(level,distance,Detail.SITES)
 	if next==level: return
 	level = next
 	if not variants.has(level):
