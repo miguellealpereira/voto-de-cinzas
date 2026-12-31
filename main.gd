@@ -81,6 +81,7 @@ var region_count := 0
 const Beast = preload("res://beast.gd")
 const Domain = preload("res://domain.gd")
 
+var clouds: ShaderMaterial
 func _ready():
 	add_child(fx)
 	add_child(camera)
@@ -125,6 +126,7 @@ func _ready():
 	atlas.travel.connect(travel)
 	atlas.waypoint.connect(track_site)
 	camera.far = 270
+	clouds = preload("res://weather.gd").clouds(camera)
 	hud.action.connect(command)
 	reset()
 
@@ -674,6 +676,7 @@ func guide():
 	hud.objective = Vector2(dest.x-hero.position.x,dest.z-hero.position.z)
 
 func awaken():
+	clouds.set_shader_parameter("dawn",1.0)
 	var env := get_viewport().world_3d.environment
 	if env:
 		env.fog_light_color = Color("c79e80")

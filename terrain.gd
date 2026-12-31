@@ -12,7 +12,7 @@ const ROCK := [Color("8ca9be"),Color("848489"),Color("96f9ed"),Color("666c64"),C
 const AMPLITUDE := [38.0,92.0,44.0,28.0,22.0,29.0,7.0,40.0,72.0]
 var _land := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
-var _mat := StandardMaterial3D.new()
+var _mat := preload("res://weather.gd").surface(1.14)
 var _tiles := {}
 var solids := {}
 var _queue: Array[Vector2i] = []
@@ -27,9 +27,6 @@ func _init():
 	_detail.seed = 909
 	_detail.frequency = 0.019
 	_detail.fractal_octaves = 2
-	_mat.vertex_color_use_as_albedo = true
-	_mat.roughness = 0.92
-	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 func biome(x: float,z: float) -> int:
 	return int(x>=-1666.67)+int(x>=1666.67)+3*(int(z>=-1666.67)+int(z>=1666.67))

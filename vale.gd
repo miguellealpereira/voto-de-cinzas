@@ -8,7 +8,7 @@ const CLOTH := Color("881c30")
 const UP := Vector3.UP
 var rng := RandomNumberGenerator.new()
 var st := SurfaceTool.new()
-var surface := StandardMaterial3D.new()
+var surface := preload("res://weather.gd").surface(1.03)
 var fire := StandardMaterial3D.new()
 func tri(a: Vector3,b: Vector3,c: Vector3,col: Color):
 	st.set_color(col)
@@ -275,10 +275,6 @@ func hidden_path():
 
 func _ready():
 	rng.seed = 751
-	surface.vertex_color_use_as_albedo = true
-	surface.metallic_specular = .09
-	surface.roughness = .94
-	surface.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fire.vertex_color_use_as_albedo = true
 	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

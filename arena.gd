@@ -10,7 +10,7 @@ const CLOTH := Color("721724")
 const UP := Vector3.UP
 var rng := RandomNumberGenerator.new()
 var st := SurfaceTool.new()
-var surface := StandardMaterial3D.new()
+var surface := preload("res://weather.gd").surface(.78)
 var fire := StandardMaterial3D.new()
 var bays: Array[Node3D] = []
 
@@ -242,9 +242,6 @@ func _ready():
 	glow.albedo_texture = gradient
 	halo.size = Vector2(3.2,3.2)
 	halo.material = glow
-	surface.roughness = 0.67
-	surface.vertex_color_use_as_albedo = true
-	surface.cull_mode = BaseMaterial3D.CULL_DISABLED
 	fire.vertex_color_use_as_albedo = true
 	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

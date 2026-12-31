@@ -1,0 +1,24 @@
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D field : repeat_enable, filter_linear_mipmap;
+uniform float strength = 1.0;
+varying vec3 place;
+
+void vertex(){
+	place = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
+}
+
+void fragment(){
+	// A second skew projection breaks repetition on both vertical walls and roads.
+	vec2 uv = place.xz + place.y*vec2(0.48,0.79);
+	vec2 cross_uv = mat2(vec2(0.8,0.6),vec2(-0.6,0.8))*place.xz + place.y*vec2(-0.81,0.3);
+	float patchiness = texture(field,uv*0.043).r;
+	float veins = texture(field,cross_uv*0.31 + patchiness*0.13).r;
+	float grit = texture(field,uv*1.05).r;
+	float seam = 1.0-smoothstep(0.0,0.036+fwidth(veins),abs(veins-0.38));
+	float nearby = 1.0-smoothstep(6.0,32.0,length(VERTEX));
+	float wear = (patchiness-0.5)*0.85+(veins-0.5)*0.57+nearby*((grit-0.5)*0.66-0.19*seam);
+	ALBEDO = COLOR.rgb * clamp(1.0+strength*wear,0.48,1.46);
+	ROUGHNESS = mix(0.68,0.97,patchiness);
+	SPECULAR = 0.17;
+}
