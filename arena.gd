@@ -211,6 +211,7 @@ void sky(){
 	env.fog_height_density = 0.043
 	env.fog_density = 0.019
 	env.fog_sky_affect = 0.08
+	preload("res://grade.gd").apply(env,false)
 	world.environment = env
 	add_child(world)
 	var rim := DirectionalLight3D.new()

@@ -684,6 +684,7 @@ func awaken():
 	clouds.set_shader_parameter("dawn",1.0)
 	var env := get_viewport().world_3d.environment
 	if env:
+		preload("res://grade.gd").apply(env,true)
 		env.fog_light_color = Color("c79e80")
 		env.fog_density = .012
 		env.ambient_light_energy = .79
