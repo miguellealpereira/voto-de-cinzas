@@ -3,6 +3,20 @@ extends RefCounted
 static var field: ImageTexture
 static var relief: ImageTexture
 
+# Store linear roughness alongside the normal to share filtering and sampling.
+static func pack_surface(image: Image) -> Image:
+	var normals := image.duplicate() as Image
+	normals.bump_map_to_normal_map(5.0)
+	normals.convert(Image.FORMAT_RGBA8)
+	for y in image.get_height():
+		for x in image.get_width():
+			var pixel := normals.get_pixel(x,y)
+			var polish := smoothstep(.28,.72,image.get_pixel(x,y).r)
+			pixel.a = clampf(.87 - .53 * polish + (1.0 - pixel.b)*.75,.34,.96)
+			normals.set_pixel(x,y,pixel)
+	normals.generate_mipmaps()
+	return normals
+
 static func texture() -> ImageTexture:
 	if not field:
 		var noise := FastNoiseLite.new()
@@ -12,10 +26,7 @@ static func texture() -> ImageTexture:
 		noise.fractal_type = FastNoiseLite.FRACTAL_FBM
 		noise.fractal_octaves = 5
 		var image := noise.get_seamless_image(256,256,false,false,.18)
-		var normals := image.duplicate() as Image
-		normals.bump_map_to_normal_map(5.0)
-		normals.generate_mipmaps()
-		relief = ImageTexture.create_from_image(normals)
+		relief = ImageTexture.create_from_image(pack_surface(image))
 		image.generate_mipmaps()
 		field = ImageTexture.create_from_image(image)
 	return field

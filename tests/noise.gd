@@ -12,6 +12,11 @@ func _initialize():
 	var relief: ImageTexture = ground.get_shader_parameter("relief")
 	ok = ok and relief != null and relief != field and relief.get_size() == field.get_size()
 	ok = ok and relief == Weather.surface(.8).get_shader_parameter("relief")
+	var sample := Image.create(8,8,false,Image.FORMAT_L8)
+	sample.fill(Color.BLACK)
+	sample.fill_rect(Rect2i(4,0,4,8),Color.WHITE)
+	var packed := Weather.pack_surface(sample)
+	ok = ok and packed.has_mipmaps() and packed.get_pixel(1,2).a > .8 and packed.get_pixel(6,2).a < .4
 	camera.free()
 	print("NOISE PASS" if ok else "NOISE FAIL")
 	quit(0 if ok else 1)
