@@ -89,6 +89,7 @@ func _ready():
 	add_child(audio)
 	add_child(arena)
 	add_child(terrain)
+	hero.floor_height = terrain.height
 	for actor in [hero,enemy]:
 		add_child(actor)
 		actor.setup(actor == enemy)
