@@ -84,7 +84,7 @@ func model():
 	var wide := .54 if id==6 else .31
 	if id==0:
 		var wolf := preload("res://lobo.glb").instantiate()
-		var coat := StandardMaterial3D.new()
+		var coat := wolf.get_node("Torso").mesh.surface_get_material(0).duplicate() as StandardMaterial3D
 		coat.albedo_color = flesh
 		coat.roughness = .84
 		for piece in wolf.get_children():

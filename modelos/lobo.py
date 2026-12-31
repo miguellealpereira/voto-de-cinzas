@@ -76,4 +76,4 @@ for o,budget in [(body,980),(head,1600)]:
     mod.ratio=budget/len(o.data.loop_triangles)
     mod.use_collapse_triangulate=True
     b.ops.object.modifier_apply(modifier=mod.name)
-save(root/'lobo.glb')
+save(root/'modelos/Lobo-base.glb')

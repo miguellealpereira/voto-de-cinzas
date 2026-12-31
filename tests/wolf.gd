@@ -11,6 +11,12 @@ func check():
 		if not skull or not torso or skull.mesh.get_faces().size()+torso.mesh.get_faces().size()>7800:
 			quit(1)
 			return
+		for piece in [skull,torso]:
+			var mat := piece.material_override as StandardMaterial3D
+			var arrays: Array = piece.mesh.surface_get_arrays(0)
+			if not mat.normal_enabled or not mat.normal_texture or mat.normal_texture.get_width()!=1024 or arrays[Mesh.ARRAY_TEX_UV]==null or arrays[Mesh.ARRAY_TANGENT]==null:
+				quit(1)
+				return
 		wolf.tick(.05,Vector3(0,0,-4),1)
 		var before := skull.global_transform
 		wolf.charge(Vector3(0,0,-2))
@@ -18,6 +24,8 @@ func check():
 		if before == skull.global_transform or not skull.global_transform.is_finite():
 			quit(1)
 			return
+		wolf.audio.stop()
 		wolf.free()
+	await create_timer(.15).timeout
 	print("WOLF PASS")
 	quit()
