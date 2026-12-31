@@ -240,6 +240,8 @@ func follow():
 	var ahead := hero.position-back*7
 	var rise := terrain.height(ahead.x,ahead.z)-hero.position.y
 	slope = lerpf(slope,clampf(rise*.37,-.64,1.35),1-exp(-dt*6))
+	for material in [terrain._mat,vale.surface,arena.surface]:
+		material.set_shader_parameter("feet",hero.position)
 	camera.look_at(hero.position-back*2.5+Vector3.UP*(1.38 if fighting else 1.5+slope)+right*.20)
 
 func face(direction_to_face:Vector3,dt:float):

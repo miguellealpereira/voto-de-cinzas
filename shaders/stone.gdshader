@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D field : repeat_enable, filter_linear_mipmap;
 uniform sampler2D relief : repeat_enable, filter_linear_mipmap;
+uniform vec3 feet = vec3(0.0,-10000.0,0.0);
 uniform float strength = 1.0;
 varying vec3 place;
 
@@ -14,8 +15,10 @@ void fragment(){
 	vec2 uv = place.xz + place.y*vec2(0.48,0.79);
 	vec2 cross_uv = mat2(vec2(0.8,0.6),vec2(-0.6,0.8))*place.xz + place.y*vec2(-0.81,0.3);
 	float patchiness = texture(field,uv*0.043).r;
-	float veins = texture(field,cross_uv*0.31 + patchiness*0.13).r;
-	float grit = texture(field,uv*1.05).r;
+	vec2 strata = texture(field,cross_uv*0.31 + patchiness*0.13).rg;
+	float veins = strata.r;
+	vec2 grains = texture(field,uv*1.05).rg;
+	float grit = grains.r;
 	float seam = 1.0-smoothstep(0.0,0.036+fwidth(veins),abs(veins-0.38));
 	float nearby = 1.0-smoothstep(6.0,32.0,length(VERTEX));
 	float wear = (patchiness-0.5)*0.85+(veins-0.5)*0.57+nearby*((grit-0.5)*0.66-0.19*seam);
@@ -32,4 +35,11 @@ void fragment(){
 	float rough = mix(clamp(grain,0.29,0.94),0.96,seam*0.85);
 	ROUGHNESS = mix(0.81,rough,nearby);
 	SPECULAR = 0.32;
+	vec3 offset = (place-feet)*vec3(1.0,2.6,1.0);
+	float contact = smoothstep(0.015,0.52,dot(offset,offset));
+	float visibility = strata.g * mix(1.0,grains.g,0.55) * (1.0-0.32*seam);
+	float occlusion = mix(1.0,visibility,nearby) * mix(0.32,1.0,contact);
+	AO = occlusion;
+	ALBEDO *= mix(1.0,occlusion,0.55);
+	AO_LIGHT_AFFECT = 0.1;
 }

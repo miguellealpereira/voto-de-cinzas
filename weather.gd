@@ -17,6 +17,23 @@ static func pack_surface(image: Image) -> Image:
 	normals.generate_mipmaps()
 	return normals
 
+# R stores height, G stores ambient visibility. Wrap samples across tile edges.
+static func pack_visibility(image: Image) -> Image:
+	var w := image.get_width()
+	var h := image.get_height()
+	var result := Image.create(w,h,false,Image.FORMAT_RG8)
+	for y in h:
+		for x in w:
+			var level := image.get_pixel(x,y).r
+			var blocked := 0.0
+			for dir in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+				var near := image.get_pixel(posmod(x+dir.x,w),posmod(y+dir.y,h)).r
+				var far := image.get_pixel(posmod(x+4*dir.x,w),posmod(y+4*dir.y,h)).r
+				blocked += clampf(maxf((near-level)*5.0,(far-level)*2.5),0.0,1.0)
+			result.set_pixel(x,y,Color(level,1.0-blocked*.17,0))
+	result.generate_mipmaps()
+	return result
+
 static func texture() -> ImageTexture:
 	if not field:
 		var noise := FastNoiseLite.new()
@@ -27,8 +44,7 @@ static func texture() -> ImageTexture:
 		noise.fractal_octaves = 5
 		var image := noise.get_seamless_image(256,256,false,false,.18)
 		relief = ImageTexture.create_from_image(pack_surface(image))
-		image.generate_mipmaps()
-		field = ImageTexture.create_from_image(image)
+		field = ImageTexture.create_from_image(pack_visibility(image))
 	return field
 
 static func surface(amount:float) -> ShaderMaterial:
