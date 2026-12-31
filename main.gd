@@ -506,6 +506,7 @@ func _physics_process(dt:float):
 			warning = "APARE!" if duel.warning<=.24*(1.11 if duel.phase==2 else 1.0)*(1.15 if curse else 1.0) else duel.attack_name
 	if life<old_life:
 		hero.hurt = 1
+		fx.strike(hero.position)
 		fx.play("hit")
 	fx.update(hero,hero.blade_tip,1-attack/(.86 if heavy else .5) if attack>0 else -1,roll>0,echo)
 	flash.position = (enemy.position if wind>0 and heal<=0 else hero.position) + Vector3.UP*1.65
@@ -526,6 +527,7 @@ func combat(dt:float) -> String:
 		guard -= damage()
 		enemy.hurt = 1
 		if heavy: echo = false
+		fx.strike(enemy.position)
 		fx.play("hit")
 		shake = .08
 	cooldown -= dt*speed
@@ -606,6 +608,7 @@ func patrol(dt:float):
 	if attack<=impact and attack+dt>impact:
 		target.hp -= damage()
 		if heavy: echo = false
+		fx.strike(target.position)
 		fx.play("hit")
 		shake = .08
 		if target.hp<=0:

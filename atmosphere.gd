@@ -4,6 +4,12 @@ var ribbon := ImmediateMesh.new()
 var sheen := StandardMaterial3D.new()
 var points: Array[Vector3] = []
 var dust := CPUParticles3D.new()
+var sparks := preload("res://sparks.gd").new(true)
+
+func strike(at: Vector3):
+	sparks.global_position = at + Vector3.UP*1.15
+	sparks.restart()
+
 var rng := RandomNumberGenerator.new()
 var sounds := {}
 var strides := 0.0
@@ -16,17 +22,26 @@ func _ready():
 	strip.mesh = ribbon
 	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(strip)
+	add_child(sparks)
 	sheen.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sheen.cull_mode = BaseMaterial3D.CULL_DISABLED
 	sheen.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sheen.vertex_color_use_as_albedo = true
 	sheen.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	var fleck := QuadMesh.new()
-	fleck.size = Vector2(.021,.035)
+	fleck.size = Vector2(.042,.061)
 	var ash := StandardMaterial3D.new()
 	ash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ash.albedo_color = Color("ffdb99")
 	ash.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	ash.billboard_keep_scale = true
+	ash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ash.vertex_color_use_as_albedo = true
+	dust.color_ramp = Gradient.new()
+	dust.color_ramp.offsets = PackedFloat32Array([0,.18,.65,1])
+	dust.color_ramp.colors = PackedColorArray([Color("ffdba100"),Color("fff1dacf"),Color("abbadfaa"),Color("78695600")])
+	dust.angular_velocity_min = -120
+	dust.angular_velocity_max = 120
 	fleck.material = ash
 	dust.mesh = fleck
 	dust.amount = 180

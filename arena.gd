@@ -15,6 +15,7 @@ var fire := StandardMaterial3D.new()
 var bays: Array[Node3D] = []
 
 var halo := QuadMesh.new()
+var fires: Array[CPUParticles3D] = []
 var flames: Array[Node3D] = []
 
 func tri(a: Vector3,b: Vector3,c: Vector3,col: Color):
@@ -140,6 +141,10 @@ func bay(index: int):
 	root.add_child(flame)
 	flame.position = bowl+UP*1.48
 	flames.append(flame)
+	var embers := preload("res://sparks.gd").new()
+	embers.position = bowl+UP*1.92
+	root.add_child(embers)
+	fires.append(embers)
 	for i in 7:
 		course(radial(0.19,i*TAU/7),0.14,0,rng.randf_range(0.3,0.84),Color("ff6021"),5)
 	course(Vector3.ZERO,0.18,0,1.04,Color("ffdf7b"),6)
@@ -262,4 +267,5 @@ func _process(_delta: float):
 		var pos := bays[i].global_position-cam.global_position
 		pos.y = 0
 		bays[i].visible = pos.length_squared()>40.0
+		fires[i].emitting = bays[i].visible and pos.length_squared()<900
 		flames[i].scale.y = 0.92+0.17*sin(tick+i*3.6)+0.12*cos(tick*2.87+i)
