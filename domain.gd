@@ -13,7 +13,7 @@ var _occluders: Array[Vector3] = []
 var _rng := RandomNumberGenerator.new()
 var _geo := SurfaceTool.new()
 var _lit := SurfaceTool.new()
-var _mat := StandardMaterial3D.new()
+var _mat := ShaderMaterial.new()
 var _glow := StandardMaterial3D.new()
 var _counts := [0,0]
 var stone: Color
@@ -29,11 +29,15 @@ func _tri(a: Vector3,b: Vector3,c: Vector3,color: Color):
 	var hot := color==pulse
 	var tool := _lit if hot else _geo
 	_counts[int(hot)] += 1
-	tool.set_color(color)
-	tool.set_normal((b-a).cross(c-a).normalized())
-	tool.add_vertex(a)
-	tool.add_vertex(c)
-	tool.add_vertex(b)
+	var normal := (b-a).cross(c-a).normalized()
+	var masonry := color==stone or color==stone.darkened(.13)
+	tool.set_color(Color(color,0.0 if masonry else 1.0))
+	tool.set_normal(normal)
+	var across := normal.cross(Y).normalized()
+	for p in [a,c,b]:
+		var uv := Vector2(p.dot(across),p.y) if absf(normal.y)<.9 else Vector2(p.x,p.z)
+		tool.set_uv(uv/2.8)
+		tool.add_vertex(p)
 
 func _quad(a: Vector3,b: Vector3,c: Vector3,d: Vector3,color: Color):
 	_tri(a,b,c,color)
@@ -308,10 +312,11 @@ func setup(region: int,kind: int):
 	trim = Color(METAL[zone])
 	pulse = Color(LIGHT[zone])
 	slate = stone.darkened(0.52)
-	for material in [_mat,_glow]:
-		material.vertex_color_use_as_albedo = true
-		material.vertex_color_is_srgb = true
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat.shader = preload("res://shaders/masonry.gdshader")
+	_mat.set_shader_parameter("blocks",preload("res://pbr/muralha.png"))
+	_glow.vertex_color_use_as_albedo = true
+	_glow.vertex_color_is_srgb = true
+	_glow.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_geo.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_lit.begin(Mesh.PRIMITIVE_TRIANGLES)

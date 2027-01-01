@@ -3,6 +3,7 @@ render_mode cull_disabled;
 uniform sampler2D field : repeat_enable, filter_linear_mipmap;
 uniform sampler2D relief : repeat_enable, filter_linear_mipmap;
 uniform vec3 feet = vec3(0.0,-10000.0,0.0);
+uniform sampler2D slate : repeat_enable, filter_linear_mipmap;
 uniform float strength = 1.0;
 varying vec3 place;
 
@@ -40,6 +41,15 @@ void fragment(){
 	float contact = 1.0 - 0.62*exp(-9.0*radius_sq) - 0.38*exp(-2.8*radius_sq);
 	float visibility = strata.g * mix(1.0,grains.g,0.55) * (1.0-0.32*seam);
 	float occlusion = mix(1.0,visibility,nearby) * mix(0.32,1.0,contact);
+	// Trail tops carry a zero alpha tag in the opaque vertex buffer.
+	if (COLOR.a < .5) {
+		vec3 strata_mask = texture(slate,place.xz*.58).rgb;
+		float fissure = strata_mask.b*nearby;
+		ALBEDO *= 1.0 + nearby*(strata_mask.r-.5)*.94 - .48*fissure;
+		ALBEDO *= mix(vec3(1.0),vec3(.66,.91,.43),nearby*strata_mask.g);
+		ROUGHNESS = mix(ROUGHNESS,.92,max(fissure,nearby*strata_mask.g));
+		occlusion *= 1.0-.35*fissure;
+	}
 	AO = occlusion;
 	ALBEDO *= mix(1.0,occlusion,0.55);
 	AO_LIGHT_AFFECT = 0.1;

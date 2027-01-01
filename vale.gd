@@ -139,7 +139,7 @@ func trail(a: Vector3,b: Vector3):
 			var prev := p+radial(radius,start)
 			for k in range(1,7):
 				var curr := p+radial(radius*(1.0 if k==6 else detail.randf_range(0.72,1.18)),start+k*TAU/6)
-				tri(p+UP*h,curr+UP*h,prev+UP*h,tint)
+				tri(p+UP*h,curr+UP*h,prev+UP*h,Color(tint,0.0))
 				quad(prev-UP*0.02,curr-UP*0.02,curr+UP*h,prev+UP*h,ROCK)
 				prev = curr
 			if detail.randf()<0.28:

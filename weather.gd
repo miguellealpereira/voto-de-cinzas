@@ -53,6 +53,7 @@ static func surface(amount:float) -> ShaderMaterial:
 	mat.set_shader_parameter("field",texture())
 	mat.set_shader_parameter("relief",relief)
 	mat.set_shader_parameter("strength",amount)
+	mat.set_shader_parameter("slate",preload("res://pbr/ardosia.png"))
 	return mat
 
 # Animate clouds separately to avoid rebuilding the HDR reflection map every frame.
