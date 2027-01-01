@@ -1,4 +1,5 @@
 extends Node3D
+const Keys = preload("res://attack_keys.gd")
 
 var hp: float
 var home: Vector3
@@ -179,7 +180,6 @@ func tick(dt: float,target: Vector3,speed: float) -> int:
 			rest = 1.28
 	elif rest>0:
 		rest = maxf(0,rest-elapsed)
-		charge = -smoothstep(.42,1.18,rest)
 		pulse.scale = Vector3.ONE*(.97+2*(1.28-rest))
 		if rest<1.13: mark.hide()
 	else:
@@ -202,9 +202,10 @@ func tick(dt: float,target: Vector3,speed: float) -> int:
 				position = next
 	if moving: stride += elapsed*8
 	body.position.y = .18+.097*sin(clock*3) if ranged else .042*absf(sin(stride))
-	body.rotation.x = -.07+.115*charge
-	arm.rotation.x = .26+1.14*charge
-	arm.rotation.z = -.38-.42*charge
+	var time := Keys.phase_at(warning,duration,1.28-rest)
+	var key := Keys.sample(Keys.BELL if ranged else Keys.SENTINEL,time)
+	body.rotation = Vector3(key.x,key.y,0)
+	arm.rotation = Vector3(key.z,0,key.w)
 	if not ranged:
 		legs[0].rotation.x = .54*sin(stride) if moving else 0.0
 		legs[1].rotation.x = -legs[0].rotation.x

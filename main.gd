@@ -15,6 +15,7 @@ var attack := 0.0
 var roll := 0.0
 var heal := 0.0
 var cooldown := 0.0
+var sweep := false
 var wind := 0.0
 var duration := 1.0
 var direction := Vector3.ZERO
@@ -535,6 +536,7 @@ func combat(dt:float) -> String:
 	if wind>0:
 		wind -= dt*speed
 		if wind<=0:
+			wind = 0
 			cooldown = .97 if rage else 1.4
 			if dist<3.65 and roll<=0 and guard>0:
 				if parry>0:
@@ -546,6 +548,7 @@ func combat(dt:float) -> String:
 					shake = .22
 					hero.position = (hero.position-forward*.8).limit_length(9.45)
 	elif cooldown<=0 and dist<3:
+		sweep = rage
 		duration = .72 if rage else 1.02
 		wind = duration
 		sound(105 if rage else 80)
@@ -557,8 +560,8 @@ func combat(dt:float) -> String:
 	enemy.look_at(hero.position)
 	ring.visible = wind>0
 	ring.position = enemy.position + Vector3.UP*.09
-	var swing := .5*(1-wind/duration) if wind>0 else clampf(.5+(-wind)*1.6,0,1)
-	enemy.pose(float(walking),swing if wind>0 or cooldown>.55 else -1,-1,rage)
+	var swing := preload("res://attack_keys.gd").phase_at(wind,duration,-wind)
+	enemy.pose(float(walking),swing if wind>-.4 else -1,-1,sweep if wind>-.4 else rage)
 	if life<=0 or guard<=0:
 		active = false
 		ring.hide()
@@ -573,7 +576,7 @@ func combat(dt:float) -> String:
 			save_progress()
 		else: death()
 		hud.menu("Você caiu" if life<=0 else "Voto cumprido")
-	if wind>0: return "APARE!" if wind/speed<.24 else "Golpe do eclipse"
+	if wind>0: return "APARE!" if wind/speed<.24 else ("Varredura" if sweep else "Golpe do eclipse")
 	return "FÚRIA" if rage else ""
 
 func damage() -> int:

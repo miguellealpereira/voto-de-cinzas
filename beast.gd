@@ -1,4 +1,5 @@
 extends Node3D
+const Keys = preload("res://attack_keys.gd")
 
 const COATS = ["829eb7","90603f","604e94","714437","297763","bf6938","527b45","40384b","572737"]
 const EDGES = ["e5ffff","ffe4a1","e6aaff","e5c278","a8ed77","ffd87e","d1dd6c","bab6ce","ff621b"]
@@ -353,7 +354,6 @@ func tick(dt:float,target:Vector3,speed:float) -> int:
 			recovery = 1.2
 	elif recovery>0:
 		recovery = maxf(0,recovery-delta)
-		pull = -smoothstep(.71,1.18,recovery)
 		if recovery<1.02:
 			for m in sigils: m.hide()
 	else:
@@ -367,13 +367,14 @@ func tick(dt:float,target:Vector3,speed:float) -> int:
 			moving = position.distance_to(dest)>.1
 			position = position.move_toward(dest,delta*3.48)
 	if moving: stride += delta*9
-	body.position.y = body.scale.y*(height+.04*sin(clock*4)-.13*pull)
-	body.rotation.x = .16*pull+flash
-	head.rotation.x = .39*pull
+	var key := Keys.sample(Keys.POUNCE,Keys.phase_at(warning,duration,1.2-recovery))
+	body.position.y = body.scale.y*(height+.04*sin(clock*4)+key.x)
+	body.rotation.x = key.y+flash
+	head.rotation.x = key.z
 	head.rotation.y = sin(clock*2)*.09
 	tail.rotation.y = .28*sin(clock*3)
 	for i in wings.size():
-		wings[i].rotation.z = (.38*sin(clock*5)+.68*pull)*(1 if i==0 else -1)
+		wings[i].rotation.z = (.38*sin(clock*5)+key.w)*(1 if i==0 else -1)
 	for i in legs.size():
 		legs[i].rotation.x = .48*sin(stride+i*2.54) if moving else 0.
 	fire.albedo_color = Color("ff321a") if phase==2 or warning>0 else edge

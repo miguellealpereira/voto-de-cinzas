@@ -1,4 +1,5 @@
 extends Node3D
+const Keys = preload("res://attack_keys.gd")
 
 # Bone-local mesh builder. One opaque draw per rigid segment.
 var _surfaces: Dictionary = {}
@@ -417,6 +418,10 @@ func pose(_speed: float, attack: float, roll: float, rage: bool):
 	var orientation := Basis.from_euler(Vector3(pitch-PI/2,yaw,0))
 	var folded := Basis(Vector3.BACK,PI/2)
 	if _boss:
+		if attack>=0:
+			var key := Keys.sample(Keys.SWEEP if rage else Keys.CLEAVE,t)
+			_arm.rotation = Vector3(key.z,0,key.w)
+			orientation = Basis.from_euler(Vector3(key.y-PI/2,key.x,0))
 		_blade.basis = (_body.basis*_arm.basis).inverse()*orientation.slerp(folded,tuck)
 	else:
 		_arms(t,cut,arc,orientation.slerp(folded,tuck))
