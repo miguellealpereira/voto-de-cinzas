@@ -21,6 +21,7 @@ var trim: Color
 var pulse: Color
 var slate: Color
 var zone: int
+var _building := false
 
 func _vec(a: float,r: float) -> Vector3:
 	return X*(cos(a)*r)+Z*(sin(a)*r)
@@ -31,12 +32,16 @@ func _tri(a: Vector3,b: Vector3,c: Vector3,color: Color):
 	_counts[int(hot)] += 1
 	var normal := (b-a).cross(c-a).normalized()
 	var masonry := color==stone or color==stone.darkened(.13)
-	tool.set_color(Color(color,0.0 if masonry else 1.0))
+	var dressed := masonry and _building and absf(normal.y)<.1
+	tool.set_color(Color(color,.5 if dressed else 0.0 if masonry else 1.0))
 	tool.set_normal(normal)
 	var across := normal.cross(Y).normalized()
+	if dressed and (across.x < -.001 or (absf(across.x)<=.001 and across.z<0)):
+		across = -across
+	tool.set_tangent(Plane(across if not across.is_zero_approx() else X,-1.0 if dressed and normal.cross(across).y>0 else 1.0))
 	for p in [a,c,b]:
 		var uv := Vector2(p.dot(across),p.y) if absf(normal.y)<.9 else Vector2(p.x,p.z)
-		tool.set_uv(uv/2.8)
+		tool.set_uv(uv*Vector2(.5,-.5) if dressed else uv/2.8)
 		tool.add_vertex(p)
 
 func _quad(a: Vector3,b: Vector3,c: Vector3,d: Vector3,color: Color):
@@ -55,6 +60,7 @@ func _rod(p: Vector3,q: Vector3,r: float,t: float,col: Color,n:=5):
 		u=v
 
 func _box(p: Vector3,ax: Vector3,az: Vector3,h: float,col: Color):
+	_building = true
 	var top := Y*h
 	var corners := [p-ax-az,p+ax-az,p+ax+az,p-ax+az]
 	for i in 4:
@@ -62,6 +68,7 @@ func _box(p: Vector3,ax: Vector3,az: Vector3,h: float,col: Color):
 		var b: Vector3 = corners[(i+1)%4]
 		_quad(a,a+top,b+top,b,col if i%2==0 else col.darkened(0.13))
 	_quad(corners[0]+top,corners[3]+top,corners[2]+top,corners[1]+top,col)
+	_building = false
 
 func _gem(p: Vector3,r: float):
 	_rod(p-Y*r*1.72,p,0,r,pulse)
@@ -153,7 +160,9 @@ func _house(p: Vector3,front: Vector3,h: float,ruin: bool):
 		if not ruin:
 			var peak := eaves+Y*2.32
 			_quad(eaves+side*s*2.08-front*2,peak-front*2,peak+front*2,eaves+side*s*2.08+front*2,trim if zone==0 else slate)
+			_building = true
 			_tri(eaves+front*s*1.86-side*1.92,eaves+front*s*1.86+side*1.92,peak+front*s*1.86,stone)
+			_building = false
 		else:
 			_rod(eaves+side*s*1.34,eaves+Y*_rng.randf_range(1.2,2.72)+side*s*0.64,0.18,0.13,slate,4)
 	if not ruin:
@@ -314,6 +323,9 @@ func setup(region: int,kind: int):
 	slate = stone.darkened(0.52)
 	_mat.shader = preload("res://shaders/masonry.gdshader")
 	_mat.set_shader_parameter("blocks",preload("res://pbr/muralha.png"))
+	_mat.set_shader_parameter("wall_color",preload("res://pbr/stone_wall_02_diff.jpg"))
+	_mat.set_shader_parameter("wall_normal",preload("res://pbr/stone_wall_02_nor_gl.jpg"))
+	_mat.set_shader_parameter("wall_arm",preload("res://pbr/stone_wall_02_arm.jpg"))
 	_glow.vertex_color_use_as_albedo = true
 	_glow.vertex_color_is_srgb = true
 	_glow.cull_mode = BaseMaterial3D.CULL_DISABLED
