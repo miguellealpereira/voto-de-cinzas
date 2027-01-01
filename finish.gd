@@ -10,6 +10,9 @@ static func material() -> ORMMaterial3D:
 		shared.cull_mode = BaseMaterial3D.CULL_DISABLED
 		shared.albedo_texture = preload("res://pbr/cor.png")
 		shared.orm_texture = preload("res://pbr/orm.png")
+		shared.rim_enabled = true
+		shared.rim = .18
+		shared.rim_tint = .35
 	return shared
 
 # Project in bone-local coordinates before animation. Inset each atlas strip.

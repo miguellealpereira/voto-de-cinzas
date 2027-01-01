@@ -1,4 +1,4 @@
-extends Node3D
+extends CharacterBody3D
 const Keys = preload("res://attack_keys.gd")
 
 # Bone-local mesh builder. One opaque draw per rigid segment.
@@ -323,15 +323,15 @@ func _gait(dt: float, tuck: float, t: float, impact: float):
 	var length := _pivot.scale.y
 	var delta := position-_previous
 	_previous = position
-	var velocity := (basis.inverse()*delta).slide(Vector3.UP)/length
-	if velocity.length()>.35 or tuck>0:
-		velocity = Vector3.ZERO
-	velocity /= maxf(.001,dt)
-	var rate := velocity.length()
+	var gait_velocity := (basis.inverse()*delta).slide(Vector3.UP)/length
+	if gait_velocity.length()>.35 or tuck>0:
+		gait_velocity = Vector3.ZERO
+	gait_velocity /= maxf(.001,dt)
+	var rate := gait_velocity.length()
 	var running := clampf(rate/6.5,0,1)
 	var cycle := 1.25+1.32*running
 	var contact := .49-.18*running
-	_travel = _travel.lerp(velocity,1-exp(-dt*19))
+	_travel = _travel.lerp(gait_velocity,1-exp(-dt*19))
 	_lift = move_toward(_lift,minf(1,rate/.85),dt*10)
 	if rate>.08: _step = fposmod(_step+cycle*dt,1.0)
 	_lean = lerpf(_lean,clampf(-_travel.z/6.5,-.6,1),1-exp(-dt*12))

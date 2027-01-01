@@ -1,7 +1,8 @@
 extends Node3D
 
 const Actor = preload("res://actor.gd")
-var hero := Actor.new()
+const Knight = preload("res://assets/characters/knight.gd")
+var hero := preload("res://assets/characters/knight.tscn").instantiate() as Knight
 var enemy := Actor.new()
 var hud := preload("res://hud.gd").new()
 var camera := Camera3D.new()
@@ -91,9 +92,10 @@ func _ready():
 	add_child(arena)
 	add_child(terrain)
 	hero.floor_height = terrain.height
-	for actor in [hero,enemy]:
-		add_child(actor)
-		actor.setup(actor == enemy)
+	add_child(hero)
+	add_child(enemy)
+	enemy.setup(true)
+	Knight.add_target(enemy,.72,2.9)
 	add_child(flash)
 	flash.omni_range = 5
 	flash.light_energy = 0
@@ -161,6 +163,7 @@ func _ready():
 		add_child(f)
 		f.position = point
 		f.setup(foes.size()%2==1)
+		Knight.add_target(f)
 		foes.append(f)
 	add_child(grave)
 	grave.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -190,6 +193,7 @@ func sound(freq:float):
 	audio.play()
 
 func reset():
+	hero.animate(0,0,0,false,0,true)
 	duel = null
 	current = -1
 	life = 100
@@ -465,7 +469,7 @@ func _physics_process(dt:float):
 		hud.process_mode = Node.PROCESS_MODE_INHERIT
 		hud.show()
 	if not active:
-		hero.pose(0,-1,-1,false)
+		hero.animate(0,0,0,false,dt,true)
 		hero.effects(false,false,false)
 		enemy.pose(0,-1,-1,false)
 		return
@@ -497,7 +501,7 @@ func _physics_process(dt:float):
 	if fighting: hero.position = (hero.position+step).limit_length(9.45)
 	else: explore(step)
 	update_world(dt)
-	hero.pose(motion.length(),1-attack/(.86 if heavy else .5) if attack>0 else -1,1-roll/.44 if roll>0 else -1,false)
+	hero.animate(motion.length()*pace,attack,roll,heavy,dt)
 	hero.effects(echo,parry>0,heavy and attack>0)
 	var warning := ""
 	if fighting: warning = combat(dt)
@@ -507,7 +511,8 @@ func _physics_process(dt:float):
 		if duel!=null and duel.warning>0:
 			warning = "APARE!" if duel.warning<=.24*(1.11 if duel.phase==2 else 1.0)*(1.15 if curse else 1.0) else duel.attack_name
 	if life<old_life:
-		hero.hurt = 1
+		if not heavy: attack = 0
+		hero.stagger()
 		fx.strike(hero.position)
 		fx.play("hit")
 	fx.update(hero,hero.blade_tip,1-attack/(.86 if heavy else .5) if attack>0 else -1,roll>0,echo)
@@ -525,7 +530,7 @@ func combat(dt:float) -> String:
 	var dist := hero.position.distance_to(enemy.position)
 	if dist<1.45: hero.position = (enemy.position-forward*1.45).limit_length(9.45)
 	var impact := .37 if heavy else .25
-	if attack<=impact and attack+dt>impact and dist<3.05:
+	if hero.striking and attack<=impact and attack+dt>impact and dist<3.05:
 		guard -= damage()
 		enemy.hurt = 1
 		if heavy: echo = false
@@ -585,10 +590,13 @@ func damage() -> int:
 func patrol(dt:float):
 	var target = null
 	var nearest := 3.1
+	var contacts := hero.contact_targets()
 	for f in foes:
 		if f.hp<=0 or (f.has_meta("lord") and f!=duel): continue
 		var dist := hero.position.distance_to(f.position)
-		if dist<nearest:
+		var priority: bool = f in contacts and target not in contacts
+		var closer: bool = (f in contacts) == (target in contacts) and dist < nearest
+		if dist < 3.1 and (priority or closer):
 			nearest = dist
 			target = f
 		if dist>32: continue
@@ -609,7 +617,7 @@ func patrol(dt:float):
 	if (attack>0 or parry>0) and nearest>.05:
 		face(target.position-hero.position,dt)
 	var impact := .37 if heavy else .25
-	if attack<=impact and attack+dt>impact:
+	if hero.striking and attack<=impact and attack+dt>impact:
 		target.hp -= damage()
 		if heavy: echo = false
 		fx.strike(target.position)
@@ -808,6 +816,7 @@ func populate(point:Vector2):
 				foe.position = floor_point(key+Vector2(0,4))
 				if wild: foe.setup(region,false)
 				else: foe.setup((int(key.x/200)+int(key.y/200))%2==0)
+				Knight.add_target(foe)
 				foe.set_meta("ruin",key)
 				if defeated.has(key):
 					foe.hp = 0
@@ -894,6 +903,7 @@ func build_chapter(key:Vector2,index:int):
 	add_child(monster)
 	monster.position = place.position + Vector3.FORWARD*(4.8 if kind==2 else 1.8)
 	monster.setup(biome,kind==2)
+	Knight.add_target(monster,.9 if kind==2 else .55,2.5 if kind==2 else 1.8)
 	monster.set_meta("ruin",key)
 	if kind==2: monster.set_meta("lord",index)
 	if defeated.has(key) or records.has(index):

@@ -38,6 +38,8 @@ func build():
 	mat.vertex_color_is_srgb = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.roughness = .94
+	mat.rim_enabled = true
+	mat.rim = .13
 	st.set_material(mat)
 	fabric.mesh = st.commit()
 	fabric.skin = create_skin_from_rest_transforms()

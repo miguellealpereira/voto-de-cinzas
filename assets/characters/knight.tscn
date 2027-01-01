@@ -1,0 +1,188 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/characters/knight.gd" id="1"]
+
+[sub_resource type="Animation" id="aIdle"]
+resource_name = "Idle"
+length = 1.6
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:phase")
+tracks/0/keys = {"times": PackedFloat32Array(0, 1.6), "transitions": PackedFloat32Array(1, 1), "update": 0, "values": [0.0, 1.0]}
+
+[sub_resource type="AnimationNodeAnimation" id="Idle"]
+animation = &"Idle"
+
+[sub_resource type="Animation" id="aWalk"]
+resource_name = "Walk"
+length = 0.7
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:phase")
+tracks/0/keys = {"times": PackedFloat32Array(0, 0.7), "transitions": PackedFloat32Array(1, 1), "update": 0, "values": [0.0, 1.0]}
+
+[sub_resource type="AnimationNodeAnimation" id="Walk"]
+animation = &"Walk"
+
+[sub_resource type="Animation" id="aRun"]
+resource_name = "Run"
+length = 0.42
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:phase")
+tracks/0/keys = {"times": PackedFloat32Array(0, 0.42), "transitions": PackedFloat32Array(1, 1), "update": 0, "values": [0.0, 1.0]}
+
+[sub_resource type="AnimationNodeAnimation" id="Run"]
+animation = &"Run"
+
+[sub_resource type="Animation" id="aDodgeRoll"]
+resource_name = "DodgeRoll"
+length = 0.44
+loop_mode = 0
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:phase")
+tracks/0/keys = {"times": PackedFloat32Array(0, 0.44), "transitions": PackedFloat32Array(1, 1), "update": 0, "values": [0.0, 1.0]}
+
+[sub_resource type="AnimationNodeAnimation" id="DodgeRoll"]
+animation = &"DodgeRoll"
+
+[sub_resource type="Animation" id="aLightAttack"]
+resource_name = "LightAttack"
+length = 0.5
+loop_mode = 0
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:phase")
+tracks/0/keys = {"times": PackedFloat32Array(0, 0.5), "transitions": PackedFloat32Array(1, 1), "update": 0, "values": [0.0, 1.0]}
+
+[sub_resource type="AnimationNodeAnimation" id="LightAttack"]
+animation = &"LightAttack"
+
+[sub_resource type="Animation" id="aHeavyAttack"]
+resource_name = "HeavyAttack"
+length = 0.86
+loop_mode = 0
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:phase")
+tracks/0/keys = {"times": PackedFloat32Array(0, 0.86), "transitions": PackedFloat32Array(1, 1), "update": 0, "values": [0.0, 1.0]}
+
+[sub_resource type="AnimationNodeAnimation" id="HeavyAttack"]
+animation = &"HeavyAttack"
+
+[sub_resource type="Animation" id="aHitStagger"]
+resource_name = "HitStagger"
+length = 0.23
+loop_mode = 0
+tracks/0/type = "value"
+tracks/0/path = NodePath(".:phase")
+tracks/0/keys = {"times": PackedFloat32Array(0, 0.23), "transitions": PackedFloat32Array(1, 1), "update": 0, "values": [0.0, 1.0]}
+
+[sub_resource type="AnimationNodeAnimation" id="HitStagger"]
+animation = &"HitStagger"
+
+[sub_resource type="AnimationLibrary" id="library"]
+_data = {&"Idle": SubResource("aIdle"), &"Walk": SubResource("aWalk"), &"Run": SubResource("aRun"), &"DodgeRoll": SubResource("aDodgeRoll"), &"LightAttack": SubResource("aLightAttack"), &"HeavyAttack": SubResource("aHeavyAttack"), &"HitStagger": SubResource("aHitStagger")}
+
+[sub_resource type="AnimationNodeStateMachineTransition" id="edge"]
+
+[sub_resource type="AnimationNodeStateMachine" id="fsm"]
+states/Idle/node = SubResource("Idle")
+states/Idle/position = Vector2(380,80)
+states/Walk/node = SubResource("Walk")
+states/Walk/position = Vector2(590,80)
+states/Run/node = SubResource("Run")
+states/Run/position = Vector2(800,80)
+states/DodgeRoll/node = SubResource("DodgeRoll")
+states/DodgeRoll/position = Vector2(380,190)
+states/LightAttack/node = SubResource("LightAttack")
+states/LightAttack/position = Vector2(590,190)
+states/HeavyAttack/node = SubResource("HeavyAttack")
+states/HeavyAttack/position = Vector2(800,190)
+states/HitStagger/node = SubResource("HitStagger")
+states/HitStagger/position = Vector2(380,300)
+transitions = ["Start", "Idle", SubResource("edge"), "Idle", "Walk", SubResource("edge"), "Walk", "Idle", SubResource("edge"), "Idle", "Run", SubResource("edge"), "Run", "Idle", SubResource("edge"), "Idle", "DodgeRoll", SubResource("edge"), "DodgeRoll", "Idle", SubResource("edge"), "Idle", "LightAttack", SubResource("edge"), "LightAttack", "Idle", SubResource("edge"), "Idle", "HeavyAttack", SubResource("edge"), "HeavyAttack", "Idle", SubResource("edge"), "Idle", "HitStagger", SubResource("edge"), "HitStagger", "Idle", SubResource("edge")]
+
+[sub_resource type="CapsuleShape3D" id="body"]
+height = 1.88
+radius = 0.34
+
+[sub_resource type="CapsuleShape3D" id="torso"]
+height = 0.92
+radius = 0.32
+
+[sub_resource type="BoxShape3D" id="blade"]
+resource_local_to_scene = true
+size = Vector3(0.19, 1.39, 0.19)
+
+[node name="Knight" type="CharacterBody3D"]
+script = ExtResource("1")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.94, 0)
+shape = SubResource("body")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {&"": SubResource("library")}
+
+[node name="AnimationTree" type="AnimationTree" parent="."]
+tree_root = SubResource("fsm")
+anim_player = NodePath("../AnimationPlayer")
+active = false
+
+[node name="Sockets" type="Skeleton3D" parent="."]
+bones/0/name = "RightHand"
+bones/0/parent = -1
+bones/0/rest = Transform3D(1,0,0,0,1,0,0,0,1,0,0,0)
+bones/0/enabled = true
+bones/0/position = Vector3(0,0,0)
+bones/0/rotation = Quaternion(0,0,0,1)
+bones/0/scale = Vector3(1,1,1)
+bones/1/name = "LeftHand"
+bones/1/parent = -1
+bones/1/rest = Transform3D(1,0,0,0,1,0,0,0,1,0,0,0)
+bones/1/enabled = true
+bones/1/position = Vector3(0,0,0)
+bones/1/rotation = Quaternion(0,0,0,1)
+bones/1/scale = Vector3(1,1,1)
+bones/2/name = "Chest"
+bones/2/parent = -1
+bones/2/rest = Transform3D(1,0,0,0,1,0,0,0,1,0,0,0)
+bones/2/enabled = true
+bones/2/position = Vector3(0,0,0)
+bones/2/rotation = Quaternion(0,0,0,1)
+bones/2/scale = Vector3(1,1,1)
+
+[node name="RightHand" type="BoneAttachment3D" parent="Sockets"]
+bone_name = "RightHand"
+bone_idx = 0
+
+[node name="LeftHand" type="BoneAttachment3D" parent="Sockets"]
+bone_name = "LeftHand"
+bone_idx = 1
+
+[node name="Chest" type="BoneAttachment3D" parent="Sockets"]
+bone_name = "Chest"
+bone_idx = 2
+
+[node name="Weapon" type="Node3D" parent="Sockets/RightHand"]
+
+[node name="Default" type="Node3D" parent="Sockets/RightHand/Weapon"]
+
+[node name="Hitbox" type="Area3D" parent="Sockets/RightHand/Weapon"]
+collision_layer = 0
+collision_mask = 4
+monitoring = false
+monitorable = false
+
+[node name="Blade" type="CollisionShape3D" parent="Sockets/RightHand/Weapon/Hitbox"]
+position = Vector3(0, 0.895, 0)
+shape = SubResource("blade")
+disabled = true
+
+[node name="Hurtbox" type="Area3D" parent="Sockets/Chest"]
+collision_layer = 2
+collision_mask = 0
+monitoring = false
+
+[node name="Torso" type="CollisionShape3D" parent="Sockets/Chest/Hurtbox"]
+position = Vector3(0, 0.26, 0)
+shape = SubResource("torso")
