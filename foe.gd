@@ -24,15 +24,21 @@ const BLACK = "17121e"
 const BRASS = "e2a352"
 const IRON = "6f6875"
 
+static var shared_parts := {}
+
 func bake(parent: Node3D):
-	geometry.generate_normals()
+	var key := Vector2i(int(ranged), 0 if parent == body else (1 if parent == arm else 2))
 	var m := MeshInstance3D.new()
-	m.mesh = geometry.commit()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.material_override = material
+	if not shared_parts.has(key):
+		geometry.generate_normals()
+		var mesh := geometry.commit()
+		var material := StandardMaterial3D.new()
+		material.vertex_color_use_as_albedo = true
+		material.vertex_color_is_srgb = true
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mesh.surface_set_material(0, material)
+		shared_parts[key] = mesh
+	m.mesh = shared_parts[key]
 	parent.add_child(m)
 	geometry.clear()
 	geometry.begin(Mesh.PRIMITIVE_TRIANGLES)

@@ -301,6 +301,7 @@ func setup(boss: bool):
 	for node in _surfaces:
 		var surface: SurfaceTool = _surfaces[node]
 		surface.generate_normals()
+		surface.index()
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = surface.commit()
 		mesh.material_override = _glow if node == glow or node == blade_light else mat

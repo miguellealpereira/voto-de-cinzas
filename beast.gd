@@ -32,6 +32,7 @@ var targets: Array[Vector3] = []
 var fire := StandardMaterial3D.new()
 const Detail = preload("res://detail.gd")
 var level := 0
+var wolf_meshes := {}
 var parts := {}
 var rods := []
 var feathers := []
@@ -75,6 +76,8 @@ func update_detail(distance:float):
 	var next := Detail.select(level,distance/(1.65 if major else 1.0),Detail.BEASTS)
 	if next==level: return
 	level = next
+	for piece in wolf_meshes:
+		piece.mesh = wolf_meshes[piece][1 if level >= 2 else 0]
 	if not variants.has(level):
 		for args in rods: _draw_rod.callv(args)
 		for args in feathers: tri.callv(args)
@@ -126,7 +129,9 @@ func model():
 		coat.metallic_texture = coat.roughness_texture
 		coat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 		coat.metallic = 1.0
+		var far := preload("res://assets/characters/wolf_far.glb").instantiate()
 		for piece in wolf.get_children():
+			wolf_meshes[piece] = [piece.mesh, far.get_node(NodePath(piece.name)).mesh]
 			piece.owner = null
 			piece.position = Vector3.ZERO
 			wolf.remove_child(piece)
@@ -135,6 +140,7 @@ func model():
 				head.add_child(piece)
 			else:
 				body.add_child(piece)
+		far.free()
 		wolf.free()
 		rod(head,shadow,Vector3(0,.29,-.912),Vector3(0,.285,-.99),.111,.068,8)
 		for side in [-1,1]:

@@ -23,6 +23,9 @@ def options():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--enemy", action="store_true", help="6000 triangles instead of 12000")
     p.add_argument("--input", type=Path)
+    p.add_argument("--budget", type=int, help="Limite menor para LOD")
+    p.add_argument("--keep-pivots", action="store_true", help="Preserva origens das peças articuladas")
+    p.add_argument("--geometry-only", action="store_true", help="Reutiliza material externo no jogo")
     p.add_argument("--ao", type=Path, help="AO externo para um único material (UV0, canal R)")
     p.add_argument("--front", choices=["+Y", "-Y", "+X", "-X"],
                    help="Character front in Blender after import (+Z up)")
@@ -88,7 +91,7 @@ def prepare(args):
             print("Transformação animada/hierárquica preservada:", obj.name)
             continue
         activate(obj)
-        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        bpy.ops.object.transform_apply(location=not args.keep_pivots, rotation=True, scale=True)
     return meshes
 
 
@@ -293,6 +296,10 @@ def main():
     if out == args.input.resolve():
         raise ValueError("Entrada e saída devem ser diferentes")
     budget = 6000 if args.enemy else 12000
+    if args.budget is not None:
+        if not 0 < args.budget <= budget:
+            raise ValueError("Orçamento fora do limite")
+        budget = args.budget
     expected_clips = 0
     if args.input.suffix.lower() == '.glb':
         with args.input.open('rb') as stream:
@@ -312,6 +319,7 @@ def main():
         folder = Path(tmp)
         path = folder/'model.gltf'
         bpy.ops.export_scene.gltf(filepath=str(path),export_format='GLTF_SEPARATE',
+            export_materials="NONE" if args.geometry_only else "EXPORT",
             export_yup=True,export_skins=True,export_all_influences=True,
             export_animations=True,export_animation_mode='ACTIONS',export_frame_range=False,
             export_optimize_animation_size=False,export_morph=True,export_apply=False,

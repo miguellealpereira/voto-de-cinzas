@@ -30,3 +30,16 @@ Os vértices removidos deixam de ter pesos individuais. O exportador mantém as 
 Use materiais Principled BSDF compatíveis com glTF e mapas de normais OpenGL. O script processa imagens exportáveis, sem fazer bake de redes procedurais. O arquivo final inclui PNGs comprimidos até 1024 × 1024, mantendo a proporção das imagens independentes. O ORM usa R para oclusão, G para rugosidade e B para metalicidade. Oclusão ausente recebe branco. Se não houver textura de propriedades físicas, os valores constantes do material são mantidos. Para um mapa AO separado, use o mesmo layout UV e a mesma proporção do mapa de rugosidade e metalicidade.
 
 O GLB final é um recurso para importação. A execução não altera automaticamente as cenas nem substitui o protagonista do jogo.
+
+## Lobo da versão 0.28
+
+Em uma pasta de trabalho sem char_ready.glb a preservar, execute a partir da raiz do jogo.
+
+```bash
+blender --background --python-exit-code 1 --python optimize_char.py -- --input lobo.glb --enemy --keep-pivots --budget 1850 --geometry-only
+mv assets/characters/char_ready.glb assets/characters/wolf_far.glb
+godot --headless --import
+godot --headless -s tests/wolf.gd
+```
+
+O jogo articula Skull e Torso separadamente. Por isso mantemos a origem local de cada peça e reutilizamos o material do lobo próximo. Os GLBs de models são poses de referência. Os personagens procedurais recebem as otimizações diretamente na Godot.

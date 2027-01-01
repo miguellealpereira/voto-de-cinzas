@@ -18,6 +18,22 @@ func check():
 				quit(1)
 				return
 		wolf.tick(.05,Vector3(0,0,-4),1)
+		var near_mesh := skull.mesh
+		var anchor := skull.global_transform
+		wolf.update_detail(120)
+		var far_count := skull.mesh.get_faces().size()+torso.mesh.get_faces().size()
+		if far_count > 1850*3 or skull.mesh == near_mesh or skull.global_transform != anchor:
+			quit(1)
+			return
+		for piece in [skull,torso]:
+			var data: Array = piece.mesh.surface_get_arrays(0)
+			if data[Mesh.ARRAY_TANGENT] == null or data[Mesh.ARRAY_TEX_UV] == null:
+				quit(1)
+				return
+		wolf.update_detail(0)
+		if skull.mesh != near_mesh:
+			quit(1)
+			return
 		var before := skull.global_transform
 		wolf.charge(Vector3(0,0,-2))
 		for i in 10: wolf.tick(.04,Vector3(0,0,-2),1)
